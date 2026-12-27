@@ -1,3 +1,4 @@
+import { normalizeR2PublicUrl } from "@/lib/storage/public-url";
 import {
   S3Client,
   PutObjectCommand,
@@ -25,22 +26,8 @@ const R2 = new S3Client({
 const BUCKET_NAME = process.env.R2_BUCKET_NAME!;
 const PUBLIC_URL = process.env.R2_PUBLIC_URL!; // Your custom domain or R2 public URL
 
-function normalizeAbsoluteUrl(value: string) {
-  const trimmed = value.trim().replace(/\/+$/, "");
-
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-
-  if (trimmed.startsWith("//")) {
-    return `https:${trimmed}`;
-  }
-
-  return `https://${trimmed}`;
-}
-
 function getPublicUrlConfig() {
-  const publicUrl = new URL(normalizeAbsoluteUrl(PUBLIC_URL))
+  const publicUrl = new URL(normalizeR2PublicUrl(PUBLIC_URL))
   const pathname = publicUrl.pathname.replace(/\/+$/, "")
 
   return {
@@ -80,7 +67,7 @@ export async function uploadToR2(
   });
 
   await R2.send(command);
-  return `${normalizeAbsoluteUrl(PUBLIC_URL)}/${key}`;
+  return `${normalizeR2PublicUrl(PUBLIC_URL)}/${key}`;
 }
 
 // ============================================================
@@ -152,6 +139,17 @@ export function generateFileKey(
 // ============================================================
 // Helper: Extract key from URL
 // ============================================================
+
+export function toR2StoragePath(value: string | null | undefined): string | null {
+  const trimmed = value?.trim()
+  if (!trimmed) return null
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return isManagedR2Url(trimmed) ? extractKeyFromUrl(trimmed) : trimmed
+  }
+
+  return trimmed.replace(/^\/+/, "")
+}
 
 export function extractKeyFromUrl(url: string): string {
   const assetUrl = new URL(url)

@@ -1,5 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { getAdminRequestContext } from "@/lib/auth/admin-session";
+import { toR2StoragePath } from "@/lib/storage/r2";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 import { apiError, apiSuccess, generateSlug } from "@/lib/utils";
 import { db } from "@/src";
 import { donationCampaign, gallery } from "@/src/db/schema";
@@ -42,7 +44,7 @@ export async function POST(request: Request) {
     title,
     slug: await ensureUniqueCampaignSlug(title),
     description,
-    coverImage: payload.coverImage ? String(payload.coverImage).trim() : null,
+    coverImage: toR2StoragePath(payload.coverImage),
     targetAmount,
     isActive: payload.isActive !== false,
     endDate: payload.endDate ? new Date(String(payload.endDate)) : null,
@@ -66,6 +68,7 @@ export async function POST(request: Request) {
 
   return apiSuccess({
     ...created,
+    coverImage: resolveR2PublicUrl(created.coverImage),
     endDate: created.endDate ? created.endDate.toISOString() : null,
     createdAt: created.createdAt.toISOString(),
     linkedArticles: [],
@@ -74,7 +77,7 @@ export async function POST(request: Request) {
       title: item.title,
       createdAt: item.createdAt.toISOString(),
       imageCount: item.images.length,
-      coverImage: item.images.sort((a, b) => a.order - b.order)[0]?.url ?? null,
+      coverImage: resolveR2PublicUrl(item.images.sort((a, b) => a.order - b.order)[0]?.url),
     })),
   }, "Kampanye berhasil dibuat.");
 }

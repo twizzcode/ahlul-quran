@@ -5,7 +5,7 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { ImagePlus, LoaderCircle, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { uploadFileToR2 } from "@/lib/storage/upload-client";
+import { deleteUploadedFileFromR2, uploadFileToR2 } from "@/lib/storage/upload-client";
 
 type R2ImageUploadFieldProps = {
   label?: string;
@@ -41,9 +41,25 @@ export function R2ImageUploadField({
   naturalPreview = false,
 }: R2ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const uploadedUrlsRef = useRef(new Set<string>());
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  async function deleteIfPendingUpload(url: string) {
+    if (!uploadedUrlsRef.current.has(url)) return;
+
+    uploadedUrlsRef.current.delete(url);
+    await deleteUploadedFileFromR2(url);
+  }
+
+  function cleanupPendingUpload(url: string) {
+    void deleteIfPendingUpload(url).catch((error) => {
+      const message = error instanceof Error ? error.message : "Gagal menghapus file upload.";
+      setErrorMessage(message);
+      onError?.(message);
+    });
+  }
 
   async function handleUpload(file: File | null) {
     if (!file) return;
@@ -66,8 +82,13 @@ export function R2ImageUploadField({
         return;
       }
 
+      const previousUrl = value;
       const nextUrl = await uploadFileToR2(file, folder);
+      uploadedUrlsRef.current.add(nextUrl);
       onChange(nextUrl);
+      if (previousUrl && previousUrl !== nextUrl) {
+        cleanupPendingUpload(previousUrl);
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Gagal mengupload gambar.";
@@ -185,7 +206,10 @@ export function R2ImageUploadField({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => onChange("")}
+                onClick={() => {
+                  cleanupPendingUpload(value);
+                  onChange("");
+                }}
                 disabled={disabled || isUploading}
                 className="w-full"
               >

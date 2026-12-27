@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: process.env.VERCEL ? undefined : "standalone",
   allowedDevOrigins: ['lvh.me', 'admin.lvh.me','masjidsemilyartangan.com', 'admin.masjidsemilyartangan.com'],
   turbopack: {
     root: process.cwd(),

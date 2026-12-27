@@ -21,12 +21,6 @@ export const publicArticleSelect = {
       image: true,
     },
   },
-  category: {
-    select: {
-      name: true,
-      slug: true,
-    },
-  },
   donationCampaign: {
     select: {
       title: true,
@@ -50,10 +44,6 @@ export type PublicArticleRecord = {
     name: string;
     image: string | null;
   };
-  category: {
-    name: string;
-    slug: string;
-  } | null;
   donationCampaign: {
     title: string;
     slug: string;

@@ -1,4 +1,5 @@
 import { DashboardGalleryManagement, type DashboardGalleryItem } from "@/components/dashboard/masjid/dashboard-gallery-management";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 import { db } from "@/src";
 import { gallery as galleryTable } from "@/src/db/schema";
 
@@ -21,7 +22,7 @@ export default async function DashboardGaleriPage() {
     imageCount: gallery.images.length,
     images: gallery.images.sort((a, b) => a.order - b.order).map((image) => ({
       id: image.id,
-      url: image.url,
+      url: resolveR2PublicUrl(image.url),
       caption: image.caption,
       order: image.order,
     })),

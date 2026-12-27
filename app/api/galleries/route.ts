@@ -1,4 +1,6 @@
 import { getAdminRequestContext } from "@/lib/auth/admin-session";
+import { toR2StoragePath } from "@/lib/storage/r2";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 import { apiError, apiSuccess } from "@/lib/utils";
 import { db } from "@/src";
 import { gallery, galleryImage } from "@/src/db/schema";
@@ -23,7 +25,7 @@ function normalizeGalleryImages(input: unknown) {
     .map((image, index) => ({
       url:
         image && typeof image === "object" && "url" in image
-          ? String(image.url ?? "").trim()
+          ? toR2StoragePath(String(image.url ?? "")) ?? ""
           : "",
       caption:
         image && typeof image === "object" && "caption" in image && image.caption
@@ -54,7 +56,7 @@ async function formatGalleryResponse(id: string) {
     _count: { images: saved.images.length },
     images: saved.images.sort((a, b) => a.order - b.order).map((image) => ({
       id: image.id,
-      url: image.url,
+      url: resolveR2PublicUrl(image.url),
       caption: image.caption,
       order: image.order,
     })),

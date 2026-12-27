@@ -1,3 +1,5 @@
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
+
 export type VisionItem = {
   title: string;
   description: string;
@@ -498,8 +500,8 @@ export function normalizeMasjidProfile(
     website: readString(source.website, DEFAULT_MASJID_PROFILE.website),
     latitude: readNumber(source.latitude, DEFAULT_MASJID_PROFILE.latitude),
     longitude: readNumber(source.longitude, DEFAULT_MASJID_PROFILE.longitude),
-    logoUrl: readString(source.logoUrl, DEFAULT_MASJID_PROFILE.logoUrl),
-    bannerUrl: readString(source.bannerUrl, DEFAULT_MASJID_PROFILE.bannerUrl),
+    logoUrl: resolveR2PublicUrl(readString(source.logoUrl, DEFAULT_MASJID_PROFILE.logoUrl)),
+    bannerUrl: resolveR2PublicUrl(readString(source.bannerUrl, DEFAULT_MASJID_PROFILE.bannerUrl)),
     facebook: readString(source.facebook, DEFAULT_MASJID_PROFILE.facebook),
     instagram: readString(source.instagram, DEFAULT_MASJID_PROFILE.instagram),
     youtube: readString(source.youtube, DEFAULT_MASJID_PROFILE.youtube),
@@ -508,14 +510,14 @@ export function normalizeMasjidProfile(
       source.qrisEnabled,
       DEFAULT_MASJID_PROFILE.qrisEnabled,
     ),
-    qrisImageUrl: readString(
+    qrisImageUrl: resolveR2PublicUrl(readString(
       source.qrisImageUrl,
       DEFAULT_MASJID_PROFILE.qrisImageUrl,
-    ),
-    qrisIconUrl: readString(
+    )),
+    qrisIconUrl: resolveR2PublicUrl(readString(
       source.qrisIconUrl,
       DEFAULT_MASJID_PROFILE.qrisIconUrl,
-    ),
+    )),
     qrisHolderName: readString(
       source.qrisHolderName,
       DEFAULT_MASJID_PROFILE.qrisHolderName,
@@ -571,7 +573,7 @@ export function normalizeMasjidProfile(
         quote: readString(item.quote, ""),
         name: readString(item.name, ""),
         role: readString(item.role, ""),
-        imageUrl: readString(item.imageUrl, ""),
+        imageUrl: resolveR2PublicUrl(readString(item.imageUrl, "")),
         socialPlatform: readTestimonialPlatform(item.socialPlatform, ""),
         socialUrl: readString(item.socialUrl, ""),
       }),
@@ -601,7 +603,7 @@ export function normalizeMasjidProfile(
       DEFAULT_MASJID_PROFILE.homepageCtaCards,
       (item) => ({
         title: readString(item.title, ""),
-        imageUrl: readString(item.imageUrl, ""),
+        imageUrl: resolveR2PublicUrl(readString(item.imageUrl, "")),
       }),
     ).filter((item) => item.title.trim() || item.imageUrl.trim()),
     backgroundText: readString(source.backgroundText, DEFAULT_MASJID_PROFILE.backgroundText),
@@ -622,7 +624,7 @@ export function normalizeMasjidProfile(
         (item) => ({
           section: readString(item.section, ""),
           leads: readString(item.leads, ""),
-          imageUrl: readString(item.imageUrl, ""),
+          imageUrl: resolveR2PublicUrl(readString(item.imageUrl, "")),
           bullets: readStringArray(item.bullets, []),
         }),
       ).filter(

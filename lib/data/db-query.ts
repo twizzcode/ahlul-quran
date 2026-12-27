@@ -96,9 +96,6 @@ async function findCampaignBySlug(args: QueryArgs) {
       },
       updates: {
         where: eq(article.status, "PUBLISHED"),
-        with: {
-          category: true,
-        },
         orderBy: articleOrderBy(),
       },
       galleries: {
@@ -120,7 +117,6 @@ const prisma = {
         where: articleWhere(args),
         with: {
           author: true,
-          category: true,
           donationCampaign: true,
         },
         orderBy: articleOrderBy(),
@@ -132,7 +128,6 @@ const prisma = {
         where: articleWhere(args),
         with: {
           author: true,
-          category: true,
           donationCampaign: true,
         },
         orderBy: articleOrderBy(),

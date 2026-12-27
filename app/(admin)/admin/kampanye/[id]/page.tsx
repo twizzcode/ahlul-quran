@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { asc, desc, eq, isNull, or } from "drizzle-orm";
 import { DashboardCampaignDetail } from "@/components/dashboard/donations/dashboard-campaign-detail";
-import { type DashboardCampaignGalleryOption, type DashboardCampaignItem, type DashboardCampaignLinkedArticle, type DashboardCampaignLinkedGallery, type DashboardDonationItem } from "@/components/dashboard/donations/dashboard-donation-management";
+import { type DashboardCampaignArticleOption, type DashboardCampaignGalleryOption, type DashboardCampaignItem, type DashboardCampaignLinkedArticle, type DashboardCampaignLinkedGallery, type DashboardDonationItem } from "@/components/dashboard/donations/dashboard-donation-management";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 import { db } from "@/src";
 import { article, donation, gallery } from "@/src/db/schema";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardKampanyeDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const [campaignRaw, donationsRaw, galleriesRaw] = await Promise.all([
+  const [campaignRaw, donationsRaw, articlesRaw, galleriesRaw] = await Promise.all([
     db.query.donationCampaign.findFirst({
       where: (table, { eq: eqFn }) => or(eqFn(table.id, id), eqFn(table.slug, id)),
       with: {
@@ -41,6 +42,18 @@ export default async function DashboardKampanyeDetailPage({ params }: { params: 
       orderBy: [desc(donation.createdAt)],
       limit: 100,
     }),
+    db.query.article.findMany({
+      where: (table, { and, eq: eqFn, or: orFn }) =>
+        and(eqFn(table.type, "berita"), orFn(isNull(table.donationCampaignId), eqFn(table.donationCampaignId, id))),
+      columns: {
+        id: true,
+        title: true,
+        slug: true,
+        publishedAt: true,
+        createdAt: true,
+      },
+      orderBy: [desc(article.publishedAt), desc(article.createdAt)],
+    }),
     db.query.gallery.findMany({
       where: or(isNull(gallery.donationCampaignId), eq(gallery.donationCampaignId, id)),
       with: { images: true },
@@ -61,7 +74,7 @@ export default async function DashboardKampanyeDetailPage({ params }: { params: 
     title: campaignRaw.title,
     slug: campaignRaw.slug,
     description: campaignRaw.description,
-    coverImage: campaignRaw.coverImage,
+    coverImage: resolveR2PublicUrl(campaignRaw.coverImage),
     targetAmount: campaignRaw.targetAmount,
     collectedAmount,
     progress,
@@ -83,7 +96,7 @@ export default async function DashboardKampanyeDetailPage({ params }: { params: 
         title: item.title,
         createdAt: item.createdAt.toISOString(),
         imageCount: item.images.length,
-        coverImage: item.images.sort((a, b) => a.order - b.order)[0]?.url ?? null,
+        coverImage: resolveR2PublicUrl(item.images.sort((a, b) => a.order - b.order)[0]?.url),
       }),
     ),
   };
@@ -107,6 +120,13 @@ export default async function DashboardKampanyeDetailPage({ params }: { params: 
     campaignTitle: campaignRaw.title,
   }));
 
+  const articleOptions: DashboardCampaignArticleOption[] = articlesRaw.map((item) => ({
+    id: item.id,
+    title: item.title,
+    slug: item.slug,
+    publishedAt: (item.publishedAt ?? item.createdAt).toISOString(),
+  }));
+
   const galleryOptions: DashboardCampaignGalleryOption[] = galleriesRaw.map((item) => ({
     id: item.id,
     title: item.title,
@@ -115,5 +135,5 @@ export default async function DashboardKampanyeDetailPage({ params }: { params: 
     coverImage: item.images.sort((a, b) => a.order - b.order)[0]?.url ?? null,
   }));
 
-  return <DashboardCampaignDetail campaign={campaign} donations={donations} galleryOptions={galleryOptions} />;
+  return <DashboardCampaignDetail campaign={campaign} donations={donations} articleOptions={articleOptions} galleryOptions={galleryOptions} />;
 }

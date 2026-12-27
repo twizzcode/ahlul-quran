@@ -1,9 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getAdminRequestContext } from "@/lib/auth/admin-session";
 import type { PublicArticleType } from "@/lib/content/public-articles";
+import { toR2StoragePath } from "@/lib/storage/r2";
 import { apiError, apiSuccess, generateSlug } from "@/lib/utils";
 import { db } from "@/src";
-import { article, articleCategory } from "@/src/db/schema";
+import { article } from "@/src/db/schema";
 
 async function ensureUniqueArticleSlug(base: string) {
   let slug = generateSlug(base) || crypto.randomUUID().slice(0, 8);
@@ -17,31 +18,6 @@ async function ensureUniqueArticleSlug(base: string) {
   return slug;
 }
 
-async function resolveCategoryId(categoryId?: string | null, categoryName?: string | null) {
-  if (categoryName?.trim()) {
-    const name = categoryName.trim();
-    const slug = await (async () => {
-      let value = generateSlug(name) || crypto.randomUUID().slice(0, 8);
-      let counter = 1;
-      while (await db.query.articleCategory.findFirst({ where: eq(articleCategory.slug, value), columns: { id: true } })) {
-        value = `${generateSlug(name)}-${counter}`;
-        counter += 1;
-      }
-      return value;
-    })();
-
-    const [created] = await db.insert(articleCategory).values({
-      id: crypto.randomUUID(),
-      name,
-      slug,
-    }).returning({ id: articleCategory.id });
-
-    return created.id;
-  }
-
-  return categoryId?.trim() || null;
-}
-
 export async function POST(request: Request) {
   const context = await getAdminRequestContext();
   if (!context) {
@@ -52,7 +28,7 @@ export async function POST(request: Request) {
   const title = String(payload.title ?? "").trim();
   const content = String(payload.content ?? "").trim();
   const excerpt = payload.excerpt ? String(payload.excerpt).trim() : null;
-  const coverImage = payload.coverImage ? String(payload.coverImage).trim() : null;
+  const coverImage = toR2StoragePath(payload.coverImage);
   const type: PublicArticleType = payload.type === "berita" ? "berita" : "artikel";
   const donationCampaignId = payload.donationCampaignId ? String(payload.donationCampaignId).trim() : null;
 
@@ -61,7 +37,6 @@ export async function POST(request: Request) {
   }
 
   const slug = await ensureUniqueArticleSlug(title);
-  const categoryId = await resolveCategoryId(payload.categoryId, payload.categoryName);
   const publishedAt = new Date();
 
   const [created] = await db.insert(article).values({
@@ -75,7 +50,6 @@ export async function POST(request: Request) {
     status: "PUBLISHED",
     publishedAt,
     authorId: context.user.id,
-    categoryId,
     donationCampaignId: type === "berita" ? donationCampaignId : null,
   }).returning();
 

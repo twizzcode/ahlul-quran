@@ -93,8 +93,8 @@ export const NavBody = ({ children, className, visible }: NavBodyProps) => {
           ? "0 0 0 1px rgba(15, 23, 42, 0.08), 0 10px 28px rgba(15, 23, 42, 0.14), 0 -3px 10px rgba(15, 23, 42, 0.06)"
           : "none",
         width: "100%",
-        paddingLeft: visible ? "24px" : "0px",
-        paddingRight: visible ? "24px" : "0px",
+        paddingLeft: visible ? "24px" : "16px",
+        paddingRight: visible ? "24px" : "16px",
         y: visible ? 8 : 0,
       }}
       transition={{

@@ -61,7 +61,7 @@ export default async function DashboardLayout({
     redirect(publicOrigin);
   }
 
-  const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
+  const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
 
   return (
     <DashboardShell

@@ -1,45 +1,61 @@
 import Image from "next/image";
 import Link from "next/link";
-import { desc } from "drizzle-orm";
+import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { DashboardArticleFilters } from "@/components/dashboard/content/dashboard-article-filters";
+import { DeleteArticleButton } from "@/components/dashboard/content/delete-article-button";
 import { Button } from "@/components/ui/button";
 import { getAdminInternalPath } from "@/lib/routing/admin-routes";
 import { article as articleTable } from "@/src/db/schema";
 import { db } from "@/src";
 import { formatDateTime, truncateText } from "@/lib/utils";
 import { stripHtmlTags } from "@/lib/content/article-content";
-import { getPublicArticleType } from "@/lib/content/public-articles";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const dynamic = "force-dynamic";
+
+const ARTICLE_PAGE_SIZE = 25;
 
 type DashboardArtikelPageProps = {
   searchParams: Promise<{
     type?: string;
+    page?: string;
     q?: string;
   }>;
 };
 
 export default async function DashboardArtikelPage({ searchParams }: DashboardArtikelPageProps) {
   const params = await searchParams;
-  const q = params.q?.trim().toLowerCase() || "";
+  const q = params.q?.trim() || "";
   const type = params.type?.trim() || "";
+  const currentPage = Math.max(1, Number(params.page) || 1);
+  const offset = (currentPage - 1) * ARTICLE_PAGE_SIZE;
+  const articleWhere = and(
+    type === "berita" || type === "artikel" ? eq(articleTable.type, type) : undefined,
+    q ? or(ilike(articleTable.title, `%${q}%`), ilike(articleTable.excerpt, `%${q}%`), ilike(articleTable.content, `%${q}%`)) : undefined,
+  );
 
-  const articles = await db.query.article.findMany({
+  const [articles, articleCountRows] = await Promise.all([
+    db.query.article.findMany({
     with: {
       author: { columns: { name: true } },
-      category: { columns: { id: true, name: true, slug: true } },
     },
+    where: articleWhere,
     orderBy: [desc(articleTable.updatedAt)],
-    limit: 100,
-  });
-
-  const filteredArticles = articles.filter((article) => {
-    if (type && getPublicArticleType(article) !== type) return false;
-    if (!q) return true;
-
-    const haystack = [article.title, article.excerpt ?? "", article.content].join(" ").toLowerCase();
-    return haystack.includes(q);
-  });
+    limit: ARTICLE_PAGE_SIZE,
+    offset,
+  }),
+    db.select({ value: count() }).from(articleTable).where(articleWhere),
+  ]);
+  const articleTotal = articleCountRows[0]?.value ?? 0;
+  const totalPages = Math.max(1, Math.ceil(articleTotal / ARTICLE_PAGE_SIZE));
+  const buildPageHref = (page: number) => {
+    const nextParams = new URLSearchParams();
+    if (type) nextParams.set("type", type);
+    if (q) nextParams.set("q", q);
+    if (page > 1) nextParams.set("page", String(page));
+    const nextQuery = nextParams.toString();
+    return nextQuery ? `/artikel?${nextQuery}` : "/artikel";
+  };
 
   return (
     <div className="pt-6">
@@ -73,20 +89,20 @@ export default async function DashboardArtikelPage({ searchParams }: DashboardAr
             </tr>
           </thead>
           <tbody>
-            {filteredArticles.length === 0 ? (
+            {articles.length === 0 ? (
               <tr>
                 <td colSpan={6} className="p-8 text-center text-muted-foreground">
                   Belum ada konten. Klik tombol tulis di atas untuk membuat artikel atau berita baru.
                 </td>
               </tr>
             ) : (
-              filteredArticles.map((article) => (
+              articles.map((article) => (
                 <tr key={article.id} className="border-b last:border-b-0">
                   <td className="p-4">
                     <div className="flex max-w-md items-start gap-3">
                       <div className="relative aspect-[4/3] w-24 shrink-0 overflow-hidden rounded-md bg-muted">
-                        {article.coverImage ? (
-                          <Image src={article.coverImage} alt={article.title} fill className="object-cover" />
+                        {resolveR2PublicUrl(article.coverImage) ? (
+                          <Image src={resolveR2PublicUrl(article.coverImage)} alt={article.title} fill className="object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-[10px] font-medium text-muted-foreground">No Cover</div>
                         )}
@@ -99,7 +115,7 @@ export default async function DashboardArtikelPage({ searchParams }: DashboardAr
                       </div>
                     </div>
                   </td>
-                  <td className="p-4"><span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">{getPublicArticleType(article)}</span></td>
+                  <td className="p-4"><span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">{article.type}</span></td>
                   <td className="p-4">{article.author.name}</td>
                   <td className="p-4">{article.viewCount}</td>
                   <td className="p-4">{formatDateTime(article.updatedAt)}</td>
@@ -108,9 +124,7 @@ export default async function DashboardArtikelPage({ searchParams }: DashboardAr
                       <Button size="sm" variant="outline" asChild>
                         <Link href={getAdminInternalPath(`/artikel/${article.slug}/edit`)}>Edit</Link>
                       </Button>
-                      <Button size="sm" variant="outline" asChild>
-                        <Link href={`/${getPublicArticleType(article)}/${article.slug}`} target="_blank">Lihat</Link>
-                      </Button>
+                      <DeleteArticleButton slug={article.slug} title={article.title} />
                     </div>
                   </td>
                 </tr>
@@ -118,6 +132,29 @@ export default async function DashboardArtikelPage({ searchParams }: DashboardAr
             )}
           </tbody>
         </table>
+        {totalPages > 1 ? (
+          <div className="flex flex-col gap-3 border-t px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-muted-foreground">
+              Menampilkan {articles.length} dari {articleTotal} konten. Halaman {currentPage} dari {totalPages}.
+            </p>
+            <div className="flex gap-2">
+              <Link
+                href={buildPageHref(Math.max(1, currentPage - 1))}
+                aria-disabled={currentPage === 1}
+                className={currentPage === 1 ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50" : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"}
+              >
+                Sebelumnya
+              </Link>
+              <Link
+                href={buildPageHref(Math.min(totalPages, currentPage + 1))}
+                aria-disabled={currentPage === totalPages}
+                className={currentPage === totalPages ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50" : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"}
+              >
+                Berikutnya
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

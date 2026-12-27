@@ -8,6 +8,34 @@
       "when": 1781089800091,
       "tag": "0000_cold_maginty",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1785122717011,
+      "tag": "0001_unusual_plazm",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785130528870,
+      "tag": "0002_powerful_turbo",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1785132569305,
+      "tag": "0003_nervous_leader",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1785135805801,
+      "tag": "0004_elite_dorian_gray",
+      "breakpoints": true
     }
   ]
 }

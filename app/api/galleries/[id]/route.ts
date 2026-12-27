@@ -1,5 +1,11 @@
 import { eq } from "drizzle-orm";
 import { getAdminRequestContext } from "@/lib/auth/admin-session";
+import {
+  deleteUnusedGalleryAssets,
+  getRemovedGalleryAssetUrls,
+} from "@/lib/content/gallery-assets";
+import { toR2StoragePath } from "@/lib/storage/r2";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 import { apiError, apiSuccess } from "@/lib/utils";
 import { db } from "@/src";
 import { gallery, galleryImage } from "@/src/db/schema";
@@ -24,7 +30,7 @@ function normalizeGalleryImages(input: unknown) {
     .map((image, index) => ({
       url:
         image && typeof image === "object" && "url" in image
-          ? String(image.url ?? "").trim()
+          ? toR2StoragePath(String(image.url ?? "")) ?? ""
           : "",
       caption:
         image && typeof image === "object" && "caption" in image && image.caption
@@ -55,7 +61,7 @@ async function formatGalleryResponse(id: string) {
     _count: { images: saved.images.length },
     images: saved.images.sort((a, b) => a.order - b.order).map((image) => ({
       id: image.id,
-      url: image.url,
+      url: resolveR2PublicUrl(image.url),
       caption: image.caption,
       order: image.order,
     })),
@@ -79,6 +85,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     return apiError("Data galeri tidak valid.", 400);
   }
 
+  const existing = await db.query.gallery.findFirst({
+    where: eq(gallery.id, id),
+    with: { images: true },
+  });
+  if (!existing) {
+    return apiError("Galeri tidak ditemukan.", 404);
+  }
+
   const [updated] = await db
     .update(gallery)
     .set({ title, description, createdAt, updatedAt: new Date() })
@@ -99,6 +113,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }))
   );
 
+  await deleteUnusedGalleryAssets(
+    getRemovedGalleryAssetUrls(existing, { images }),
+    id,
+  );
+
   const saved = await formatGalleryResponse(id);
   return apiSuccess(saved, "Galeri berhasil diperbarui.");
 }
@@ -110,10 +129,23 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
 
   const { id } = await params;
+  const existing = await db.query.gallery.findFirst({
+    where: eq(gallery.id, id),
+    with: { images: true },
+  });
+  if (!existing) {
+    return apiError("Galeri tidak ditemukan.", 404);
+  }
+
   const [deleted] = await db.delete(gallery).where(eq(gallery.id, id)).returning({ id: gallery.id });
   if (!deleted) {
     return apiError("Galeri tidak ditemukan.", 404);
   }
+
+  await deleteUnusedGalleryAssets(
+    getRemovedGalleryAssetUrls(existing, { images: [] }),
+    id,
+  );
 
   return apiSuccess({ id }, "Galeri berhasil dihapus.");
 }

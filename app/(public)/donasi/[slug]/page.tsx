@@ -19,6 +19,7 @@ import { Separator } from "@/components/ui/separator";
 import dbQuery from "@/lib/data/db-query";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const dynamic = "force-dynamic";
 
@@ -63,10 +64,6 @@ type DonationCampaignDetailResult = {
     coverImage: string | null;
     publishedAt: Date | null;
     createdAt: Date;
-    category: {
-      name: string;
-      slug: string;
-    } | null;
   }>;
   galleries?: Array<{
     id: string;
@@ -150,12 +147,6 @@ export default async function DonationCampaignDetailPage({
             coverImage: true,
             publishedAt: true,
             createdAt: true,
-            category: {
-              select: {
-                name: true,
-                slug: true,
-              },
-            },
           },
           orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
         },
@@ -189,6 +180,7 @@ export default async function DonationCampaignDetailPage({
     notFound();
   }
 
+  const campaignCoverImage = resolveR2PublicUrl(campaign.coverImage);
   const collectedAmount = campaign.donations.reduce((sum, donation) => sum + donation.amount, 0);
   const donationCount = campaign.donations.length;
   const progress =
@@ -207,7 +199,7 @@ export default async function DonationCampaignDetailPage({
     createdAt: gallery.createdAt.toISOString(),
     images: gallery.images.map((image) => ({
       id: image.id,
-      url: image.url,
+      url: resolveR2PublicUrl(image.url),
       caption: image.caption,
     })),
   }));
@@ -224,14 +216,16 @@ export default async function DonationCampaignDetailPage({
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_420px] lg:items-start">
         <div>
           <div className="relative overflow-hidden rounded-[28px] bg-slate-950">
-            <Image
-              src={campaign.coverImage || "/Gambar-masjid.png"}
-              alt={campaign.title}
-              width={1200}
-              height={900}
-              priority
-              className="h-auto w-full object-cover"
-            />
+            {campaignCoverImage ? (
+              <Image
+                src={campaignCoverImage}
+                alt={campaign.title}
+                width={1200}
+                height={900}
+                priority
+                className="h-auto w-full object-cover"
+              />
+            ) : null}
           </div>
 
           <section className="mt-6 lg:hidden">
@@ -307,7 +301,7 @@ export default async function DonationCampaignDetailPage({
             </div>
           </details>
 
-          <details className="group mt-2 border-t border-emerald-100 py-5">
+          <details className="group mt-2 border-t border-emerald-100 py-5" open>
             <summary className="cursor-pointer list-none text-2xl font-semibold text-emerald-950 [&::-webkit-details-marker]:hidden">
               <div className="flex items-center justify-between gap-4">
                 <span>Update Terbaru</span>
@@ -336,10 +330,10 @@ export default async function DonationCampaignDetailPage({
 
                       <div className="mt-3">
                         <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-3.5">
-                          {article.coverImage ? (
+                          {resolveR2PublicUrl(article.coverImage) ? (
                             <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-lg bg-slate-200 md:w-[190px]">
                               <Image
-                                src={article.coverImage}
+                                src={resolveR2PublicUrl(article.coverImage)}
                                 alt={article.title}
                                 fill
                                 className="object-cover"

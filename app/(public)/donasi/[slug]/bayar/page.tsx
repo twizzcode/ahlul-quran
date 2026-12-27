@@ -7,6 +7,7 @@ import { getMasjidProfileData } from "@/lib/masjid/masjid-profile.server";
 import { getManualBankTransferDetails } from "@/lib/donation/manual-bank-transfer";
 import dbQuery from "@/lib/data/db-query";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +92,7 @@ export default async function DonationCampaignCheckoutPage({
           slug: campaign.slug,
           title: campaign.title,
           description: campaign.description,
-          coverImage: campaign.coverImage,
+          coverImage: resolveR2PublicUrl(campaign.coverImage) || null,
           targetAmount: campaign.targetAmount,
           collectedAmount,
           progress,

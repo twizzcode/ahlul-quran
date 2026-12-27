@@ -618,8 +618,8 @@ export function DashboardMasjidProfileForm({
                     <div className="overflow-hidden rounded-2xl border border-border/80 bg-muted/15">
                       <div className="relative h-full min-h-[220px] w-full bg-white">
                         <Image
-                          src={form.logoUrl || "/logo.webp"}
-                          alt="Logo Masjid untuk QRIS"
+                          src="/banks/qris.png"
+                          alt="Logo QRIS"
                           fill
                           className="object-contain p-5"
                         />
@@ -703,6 +703,8 @@ export function DashboardMasjidProfileForm({
                 (() => {
                   const isBankReady = isDonationBankAccountReady(item);
 
+                  const bankLogoUrl = getBankOptionByLabel(item.bankName)?.logoUrl || item.logoUrl;
+
                   return (
                 <DynamicItemCard
                   key={`donation-bank-${index}`}
@@ -784,9 +786,9 @@ export function DashboardMasjidProfileForm({
                   <div className="grid gap-4 xl:grid-cols-[180px_minmax(0,1fr)] xl:items-start">
                     <div className="overflow-hidden rounded-2xl border border-border/80 bg-muted/15">
                       <div className="relative aspect-square w-full bg-white">
-                        {item.logoUrl ? (
+                        {bankLogoUrl ? (
                           <Image
-                            src={item.logoUrl}
+                            src={bankLogoUrl}
                             alt={item.bankName || `Logo Bank ${index + 1}`}
                             fill
                             className="object-contain p-5"

@@ -1,8 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/sonner";
 import {
@@ -19,6 +18,14 @@ import { R2ImageUploadField } from "@/components/shared/r2-image-upload-field";
 import { Button } from "@/components/ui/button";
 import { DatePickerField } from "@/components/ui/date-picker-field";
 import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -26,28 +33,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  type DashboardCampaignArticleOption,
   type DashboardCampaignGalleryOption,
   type DashboardCampaignItem,
   type DashboardDonationItem,
 } from "@/components/dashboard/donations/dashboard-donation-management";
 import { type PendingUploadImage, uploadFileToR2 } from "@/lib/storage/upload-client";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
-import { CalendarDays, ImageIcon, Newspaper, Target, Users } from "lucide-react";
 
 type DashboardCampaignDetailProps = {
   campaign: DashboardCampaignItem;
   donations: DashboardDonationItem[];
+  articleOptions: DashboardCampaignArticleOption[];
   galleryOptions: DashboardCampaignGalleryOption[];
 };
-
-function getStatusClass(status: DashboardDonationItem["status"]) {
-  if (status === "SUCCESS") return "bg-green-100 text-green-700";
-  if (status === "FAILED") return "bg-red-100 text-red-700";
-  if (status === "EXPIRED") return "bg-amber-100 text-amber-700";
-  if (status === "CHALLENGE") return "bg-orange-100 text-orange-700";
-  if (status === "CANCELED") return "bg-slate-200 text-slate-700";
-  return "bg-yellow-100 text-yellow-700";
-}
 
 function toDateInputValue(dateIso: string | null) {
   if (!dateIso) return "";
@@ -56,16 +55,21 @@ function toDateInputValue(dateIso: string | null) {
 
 export function DashboardCampaignDetail({
   campaign,
-  donations,
+  articleOptions,
   galleryOptions,
 }: DashboardCampaignDetailProps) {
   const router = useRouter();
   const [coverImage, setCoverImage] = useState(campaign.coverImage ?? "");
   const [endDate, setEndDate] = useState(toDateInputValue(campaign.endDate));
   const [statusValue, setStatusValue] = useState(campaign.isActive ? "true" : "false");
+  const [linkedArticleIds, setLinkedArticleIds] = useState(
+    campaign.linkedArticles.map((item) => item.id)
+  );
   const [linkedGalleryIds, setLinkedGalleryIds] = useState(
     campaign.linkedGalleries.map((item) => item.id)
   );
+  const [articleSearch, setArticleSearch] = useState("");
+  const [gallerySearch, setGallerySearch] = useState("");
   const [pendingCoverImage, setPendingCoverImage] = useState<PendingUploadImage | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -77,8 +81,26 @@ export function DashboardCampaignDetail({
     setCoverImage(campaign.coverImage ?? "");
     setEndDate(toDateInputValue(campaign.endDate));
     setStatusValue(campaign.isActive ? "true" : "false");
+    setLinkedArticleIds(campaign.linkedArticles.map((item) => item.id));
     setLinkedGalleryIds(campaign.linkedGalleries.map((item) => item.id));
-  }, [campaign.coverImage, campaign.endDate, campaign.isActive, campaign.linkedGalleries]);
+  }, [campaign.coverImage, campaign.endDate, campaign.isActive, campaign.linkedArticles, campaign.linkedGalleries]);
+
+  const linkedArticleIdSet = useMemo(() => new Set(linkedArticleIds), [linkedArticleIds]);
+  const linkedGalleryIdSet = useMemo(() => new Set(linkedGalleryIds), [linkedGalleryIds]);
+
+  const filteredArticleOptions = useMemo(() => {
+    const keyword = articleSearch.trim().toLowerCase();
+    if (!keyword) return articleOptions.slice(0, 50);
+
+    return articleOptions.filter((item) => item.title.toLowerCase().includes(keyword)).slice(0, 50);
+  }, [articleOptions, articleSearch]);
+
+  const filteredGalleryOptions = useMemo(() => {
+    const keyword = gallerySearch.trim().toLowerCase();
+    if (!keyword) return galleryOptions.slice(0, 50);
+
+    return galleryOptions.filter((item) => item.title.toLowerCase().includes(keyword)).slice(0, 50);
+  }, [galleryOptions, gallerySearch]);
 
   useEffect(() => {
     pendingCoverImageRef.current = pendingCoverImage;
@@ -152,6 +174,7 @@ export function DashboardCampaignDetail({
           targetAmount,
           isActive: statusValue === "true",
           endDate: endDate ? new Date(`${endDate}T23:59:59`).toISOString() : null,
+          linkedArticleIds,
           linkedGalleryIds,
         }),
       });
@@ -199,9 +222,8 @@ export function DashboardCampaignDetail({
 
   return (
     <div className="space-y-6">
-      <div className="overflow-hidden rounded-[28px] border border-emerald-100 bg-[linear-gradient(135deg,#f8fff9_0%,#ffffff_55%,#eef8f1_100%)]">
-        <div className="grid gap-6 px-6 py-6 lg:grid-cols-[minmax(0,1.3fr)_280px] lg:px-7">
-          <div className="space-y-5">
+      <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
+        <div className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -214,9 +236,7 @@ export function DashboardCampaignDetail({
                   >
                     {campaign.isActive ? "Kampanye Aktif" : "Kampanye Nonaktif"}
                   </span>
-                  <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm">
-                    {campaign.progress}% tercapai
-                  </span>
+
                 </div>
                 <div>
                   <h1 className="text-3xl font-bold tracking-tight text-slate-950">
@@ -257,38 +277,22 @@ export function DashboardCampaignDetail({
                 </p>
               </div>
             </div>
-          </div>
 
-          <div className="overflow-hidden rounded-[24px] border border-emerald-100 bg-white shadow-sm">
-            <div className="relative aspect-[5/4] bg-muted">
-              {campaign.coverImage ? (
-                <Image
-                  src={campaign.coverImage}
-                  alt={campaign.title}
-                  fill
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                  Cover kampanye belum tersedia
-                </div>
-              )}
-            </div>
-            <div className="border-t border-emerald-100 px-4 py-4">
-              <div className="mb-3 flex items-center justify-between gap-3 text-sm">
-                <span className="font-medium text-slate-700">Progress penggalangan</span>
-                <span className="font-semibold text-slate-900">{campaign.progress}%</span>
+            <div className="mt-3 rounded-2xl border border-emerald-100 bg-white/90 p-4 shadow-sm">
+              <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Progress Penggalangan</p>
+              <div className="mt-2 flex items-center justify-between gap-3">
+                <p className="text-xl font-semibold text-slate-900">{campaign.progress}%</p>
+                <span className="text-sm font-medium text-slate-500">tercapai</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
                 <div
                   className="h-full rounded-full bg-emerald-600 transition-all"
                   style={{ width: `${campaign.progress}%` }}
                 />
               </div>
             </div>
-          </div>
         </div>
-      </div>
+      </section>
 
       {errorMessage ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -296,7 +300,7 @@ export function DashboardCampaignDetail({
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_380px]">
+      <div className="grid gap-6">
         <div className="space-y-6">
           <form className="space-y-6" onSubmit={handleSubmit}>
             <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
@@ -386,257 +390,127 @@ export function DashboardCampaignDetail({
             </section>
 
             <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
-              <div className="mb-5 flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-950">Galeri Tertaut</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Pilih galeri yang ingin ditampilkan sebagai pendukung kampanye ini.
-                  </p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-                  {linkedGalleryIds.length} dipilih
-                </span>
+              <div className="mb-5">
+                <h2 className="text-lg font-semibold text-slate-950">Berita Tertaut</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Pilih berita yang ingin ditampilkan sebagai update kampanye ini.
+                </p>
               </div>
-              <div className="mt-4">
-                {galleryOptions.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground">
-                    Belum ada galeri yang tersedia untuk ditautkan.
-                  </p>
-                ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {galleryOptions.map((gallery) => {
-                      const isSelected = linkedGalleryIds.includes(gallery.id);
-
-                      return (
-                        <label
-                          key={gallery.id}
-                          className={
-                            isSelected
-                              ? "flex cursor-pointer items-start gap-3 rounded-2xl border border-emerald-700 bg-emerald-50 p-3"
-                              : "flex cursor-pointer items-start gap-3 rounded-2xl border border-emerald-100 p-3 hover:border-emerald-300"
-                          }
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={(event) => {
-                              setLinkedGalleryIds((current) =>
-                                event.target.checked
-                                  ? [...current, gallery.id]
-                                  : current.filter((id) => id !== gallery.id)
-                              );
-                            }}
-                            className="mt-1 rounded border-input"
-                          />
-                          <div className="min-w-0">
-                            <p className="line-clamp-2 text-sm font-semibold text-slate-900">
-                              {gallery.title}
-                            </p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {gallery.imageCount} foto
-                            </p>
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" className="w-full justify-between rounded-xl">
+                    {linkedArticleIds.length} berita dipilih
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="z-[240] w-[min(32rem,calc(100vw-2rem))] rounded-2xl border-emerald-100 p-2">
+                  <DropdownMenuLabel className="px-2 text-emerald-950">Cari berita</DropdownMenuLabel>
+                  <input
+                    value={articleSearch}
+                    onChange={(event) => setArticleSearch(event.target.value)}
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    placeholder="Ketik judul berita..."
+                    className="mb-2 flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                  />
+                  <DropdownMenuSeparator className="bg-emerald-100" />
+                  {articleOptions.length === 0 ? (
+                    <p className="px-2 py-3 text-sm text-muted-foreground">Belum ada berita yang tersedia.</p>
+                  ) : filteredArticleOptions.length === 0 ? (
+                    <p className="px-2 py-3 text-sm text-muted-foreground">Berita tidak ditemukan.</p>
+                  ) : (
+                    filteredArticleOptions.map((article) => (
+                      <DropdownMenuCheckboxItem
+                        key={article.id}
+                        indicatorPosition="right"
+                        checked={linkedArticleIdSet.has(article.id)}
+                        onCheckedChange={(checked) => {
+                          setLinkedArticleIds((current) =>
+                            checked ? [...current, article.id] : current.filter((id) => id !== article.id)
+                          );
+                        }}
+                        onSelect={(event) => event.preventDefault()}
+                        className="rounded-xl py-2.5 pr-8 pl-3 text-sm text-emerald-950"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{article.title}</span>
+                          <span className="block text-xs text-muted-foreground">{formatDateTime(article.publishedAt)}</span>
+                        </span>
+                      </DropdownMenuCheckboxItem>
+                    ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </section>
-            <div className="flex flex-wrap justify-between gap-3 rounded-[26px] border border-slate-200 bg-card p-5 shadow-sm">
+
+            <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
+              <div className="mb-5">
+                <h2 className="text-lg font-semibold text-slate-950">Galeri Tertaut</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Pilih galeri yang ingin ditampilkan sebagai pendukung kampanye ini.
+                </p>
+              </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="outline" className="w-full justify-between rounded-xl">
+                    {linkedGalleryIds.length} galeri dipilih
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="z-[240] w-[min(32rem,calc(100vw-2rem))] rounded-2xl border-emerald-100 p-2">
+                  <DropdownMenuLabel className="px-2 text-emerald-950">Cari galeri</DropdownMenuLabel>
+                  <input
+                    value={gallerySearch}
+                    onChange={(event) => setGallerySearch(event.target.value)}
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    placeholder="Ketik judul galeri..."
+                    className="mb-2 flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                  />
+                  <DropdownMenuSeparator className="bg-emerald-100" />
+                  {galleryOptions.length === 0 ? (
+                    <p className="px-2 py-3 text-sm text-muted-foreground">Belum ada galeri yang tersedia.</p>
+                  ) : filteredGalleryOptions.length === 0 ? (
+                    <p className="px-2 py-3 text-sm text-muted-foreground">Galeri tidak ditemukan.</p>
+                  ) : (
+                    filteredGalleryOptions.map((gallery) => (
+                      <DropdownMenuCheckboxItem
+                        key={gallery.id}
+                        indicatorPosition="right"
+                        checked={linkedGalleryIdSet.has(gallery.id)}
+                        onCheckedChange={(checked) => {
+                          setLinkedGalleryIds((current) =>
+                            checked ? [...current, gallery.id] : current.filter((id) => id !== gallery.id)
+                          );
+                        }}
+                        onSelect={(event) => event.preventDefault()}
+                        className="rounded-xl py-2.5 pr-8 pl-3 text-sm text-emerald-950"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{gallery.title}</span>
+                          <span className="block text-xs text-muted-foreground">{gallery.imageCount} foto</span>
+                        </span>
+                      </DropdownMenuCheckboxItem>
+                    ))
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </section>
+            <div className="flex justify-between gap-3 rounded-[26px] border border-slate-200 bg-card p-5 shadow-sm">
               <Button
                 type="button"
                 variant="destructive"
                 disabled={isDeleting}
                 onClick={() => setIsDeleteDialogOpen(true)}
+                className="flex-1 sm:flex-none"
               >
                 {isDeleting ? "Menghapus..." : "Hapus Kampanye"}
               </Button>
-              <Button type="submit" disabled={isSubmitting} className="min-w-48">
+              <Button type="submit" disabled={isSubmitting} className="min-w-0 flex-1 sm:min-w-48 sm:flex-none">
                 {isSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
               </Button>
             </div>
           </form>
         </div>
 
-        <div className="space-y-6 xl:sticky xl:top-6 xl:self-start">
-          <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-slate-950">Ringkasan Kampanye</h2>
-              <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                {campaign.progress}% progress
-              </span>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
-                <p className="text-xs uppercase tracking-[0.18em] text-emerald-700/80">Total Terkumpul</p>
-                <p className="mt-2 text-2xl font-semibold text-emerald-700">
-                  {formatCurrency(campaign.collectedAmount)}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  dari target {formatCurrency(campaign.targetAmount)}
-                </p>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                <div className="flex items-center gap-3 rounded-2xl border p-4">
-                  <div className="rounded-xl bg-slate-100 p-2 text-slate-700">
-                    <Target className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Target Dana</p>
-                    <p className="font-semibold text-slate-900">
-                      {formatCurrency(campaign.targetAmount)}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border p-4">
-                  <div className="rounded-xl bg-slate-100 p-2 text-slate-700">
-                    <Users className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Donasi Sukses</p>
-                    <p className="font-semibold text-slate-900">{campaign.donationCount}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border p-4">
-                  <div className="rounded-xl bg-slate-100 p-2 text-slate-700">
-                    <CalendarDays className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Batas Waktu</p>
-                    <p className="font-semibold text-slate-900">
-                      {campaign.endDate ? formatDateTime(campaign.endDate) : "Tanpa batas waktu"}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3 rounded-2xl border p-4">
-                  <div className="rounded-xl bg-slate-100 p-2 text-slate-700">
-                    <ImageIcon className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-muted-foreground">Galeri Aktif</p>
-                    <p className="font-semibold text-slate-900">
-                      {campaign.linkedGalleries.length}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-slate-950">Galeri Tertaut</h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                {campaign.linkedGalleries.length}
-              </span>
-            </div>
-            {campaign.linkedGalleries.length === 0 ? (
-              <div className="mt-4 rounded-xl border p-4 text-sm text-muted-foreground">
-                Belum ada galeri yang tertaut ke kampanye ini.
-              </div>
-            ) : (
-              <div className="mt-4 space-y-2">
-                {campaign.linkedGalleries.map((gallery) => (
-                  <div
-                    key={gallery.id}
-                    className="flex items-center gap-3 rounded-2xl border border-slate-200 p-3"
-                  >
-                    {gallery.coverImage ? (
-                      <div className="relative h-14 w-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                        <Image src={gallery.coverImage} alt={gallery.title} fill className="object-cover" />
-                      </div>
-                    ) : (
-                      <div className="flex h-14 w-16 shrink-0 items-center justify-center rounded-lg bg-muted text-[10px] text-muted-foreground">
-                        No Cover
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <p className="line-clamp-2 text-sm font-medium">{gallery.title}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {gallery.imageCount} foto • {formatDateTime(gallery.createdAt)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-slate-950">Berita Tertaut</h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                {campaign.linkedArticles.length}
-              </span>
-            </div>
-            {campaign.linkedArticles.length === 0 ? (
-              <div className="mt-4 rounded-xl border p-4 text-sm text-muted-foreground">
-                Belum ada berita yang tertaut ke kampanye ini.
-              </div>
-            ) : (
-              <div className="mt-4 space-y-2">
-                {campaign.linkedArticles.map((article) => (
-                  <div key={article.id} className="rounded-2xl border border-slate-200 p-3">
-                    <div className="flex items-start gap-3">
-                      <div className="rounded-xl bg-slate-100 p-2 text-slate-700">
-                        <Newspaper className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="line-clamp-2 text-sm font-medium">{article.title}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {formatDateTime(article.publishedAt)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="rounded-[26px] border border-slate-200 bg-card p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-slate-950">Donasi Terkait</h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                {donations.length}
-              </span>
-            </div>
-            {donations.length === 0 ? (
-              <div className="mt-4 rounded-xl border p-4 text-sm text-muted-foreground">
-                Belum ada donasi yang terkait dengan kampanye ini.
-              </div>
-            ) : (
-              <div className="mt-4 space-y-2">
-                {donations.map((donation) => (
-                  <div
-                    key={donation.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 p-3 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium">{donation.donorName}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {donation.orderId} • {formatDateTime(donation.createdAt)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-semibold">{formatCurrency(donation.amount)}</p>
-                      <span
-                        className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${getStatusClass(
-                          donation.status
-                        )}`}
-                      >
-                        {donation.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
       </div>
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

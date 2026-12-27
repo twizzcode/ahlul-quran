@@ -43,6 +43,19 @@ export async function uploadFileToR2(file: File, folder: string) {
   return result.data.url;
 }
 
+export async function deleteUploadedFileFromR2(url: string) {
+  const response = await fetch("/api/upload/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+
+  if (!response.ok) {
+    const result = (await response.json().catch(() => null)) as UploadResponse | null;
+    throw new Error(result?.message || "Gagal menghapus file upload.");
+  }
+}
+
 export async function replacePendingImageUrlsInHtml(
   html: string,
   pendingImages: PendingUploadImage[],

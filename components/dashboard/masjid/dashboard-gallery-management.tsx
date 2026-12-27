@@ -43,6 +43,7 @@ type GalleryDialogMode = "create" | "edit";
 type EditableGalleryImage = {
   url: string;
   caption: string;
+  file?: File;
 };
 
 const MAX_GALLERY_IMAGES = 10;
@@ -67,6 +68,12 @@ function createEmptyImage(): EditableGalleryImage {
     url: "",
     caption: "",
   };
+}
+
+function revokeLocalImageUrl(image: EditableGalleryImage) {
+  if (image.file && image.url.startsWith("blob:")) {
+    URL.revokeObjectURL(image.url);
+  }
 }
 
 function mapGalleryImages(gallery?: DashboardGalleryItem) {
@@ -116,6 +123,11 @@ function GalleryFormDialog(props: {
 
   function removeImageSlot(index: number) {
     setImages((current) => {
+      const removedImage = current[index];
+      if (removedImage) {
+        revokeLocalImageUrl(removedImage);
+      }
+
       const nextImages = current.filter((_, currentIndex) => currentIndex !== index);
 
       if (nextImages.length === 0) {
@@ -151,32 +163,23 @@ function GalleryFormDialog(props: {
     }
 
     setErrorMessage("");
-    setIsUploadingImages(true);
 
-    try {
-      const uploadedUrls = await Promise.all(
-        acceptedFiles.map((file) => uploadFileToR2(file, "galleries/images"))
-      );
-
-      setImages((current) => {
-        const nextImages = current.filter((image) => image.url.trim().length > 0);
-        uploadedUrls.forEach((url) => {
-          if (nextImages.length < MAX_GALLERY_IMAGES) {
-            nextImages.push({
-              url,
-              caption: "",
-            });
-          }
-        });
-
-        return nextImages.length > 0 ? nextImages : [createEmptyImage()];
+    setImages((current) => {
+      const nextImages = current.filter((image) => image.url.trim().length > 0);
+      acceptedFiles.forEach((file) => {
+        if (nextImages.length < MAX_GALLERY_IMAGES) {
+          nextImages.push({
+            url: URL.createObjectURL(file),
+            caption: "",
+            file,
+          });
+        }
       });
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Gagal mengupload gambar.");
-    } finally {
-      setIsUploadingImages(false);
-      event.target.value = "";
-    }
+
+      return nextImages.length > 0 ? nextImages : [createEmptyImage()];
+    });
+
+    event.target.value = "";
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -194,6 +197,7 @@ function GalleryFormDialog(props: {
       .map((image) => ({
         url: image.url.trim(),
         caption: image.caption.trim(),
+        file: image.file,
       }))
       .filter((image) => image.url.length > 0)
       .slice(0, MAX_GALLERY_IMAGES);
@@ -211,6 +215,13 @@ function GalleryFormDialog(props: {
     }
 
     try {
+      const uploadedImages = await Promise.all(
+        filledImages.map(async (image) => ({
+          url: image.file ? await uploadFileToR2(image.file, "galleries/images") : image.url,
+          caption: image.caption,
+        }))
+      );
+
       const response = await fetch(
         mode === "create" ? "/api/galleries" : `/api/galleries/${gallery?.id}`,
         {
@@ -222,7 +233,7 @@ function GalleryFormDialog(props: {
             title: title.trim(),
             description: description.trim(),
             createdAt: galleryDate,
-            images: filledImages.map((image) => ({
+            images: uploadedImages.map((image) => ({
               url: image.url,
               caption: image.caption || undefined,
             })),
@@ -254,6 +265,8 @@ function GalleryFormDialog(props: {
         imageCount: saved._count.images,
         images: saved.images,
       };
+
+      images.forEach(revokeLocalImageUrl);
 
       if (mode === "create") {
         onCreated(nextGallery);
@@ -306,8 +319,16 @@ function GalleryFormDialog(props: {
 
   const filledImageCount = images.filter((image) => image.url.trim().length > 0).length;
 
+  function handleDialogOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      images.forEach(revokeLocalImageUrl);
+    }
+
+    onOpenChange(nextOpen);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleDialogOpenChange}>
       <DialogContent className="scrollbar-hidden max-h-[90vh] overflow-y-auto p-0 sm:max-w-6xl">
         <DialogHeader className="border-b px-6 py-6">
           <DialogTitle>
@@ -352,7 +373,7 @@ function GalleryFormDialog(props: {
                   ) : (
                     <Plus className="h-4 w-4" />
                   )}
-                  Upload Foto
+                  Pilih Foto
                 </Button>
               </div>
 
@@ -369,6 +390,7 @@ function GalleryFormDialog(props: {
                         alt={image.caption || `Foto galeri ${index + 1}`}
                         fill
                         className="object-cover"
+                        unoptimized={image.url.startsWith("blob:")}
                       />
                       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-2 pb-2 pt-6 text-[11px] font-medium text-white">
                         Foto {index + 1}

@@ -13,6 +13,7 @@ import { db } from "@/src";
 import { user as userTable } from "@/src/db/schema";
 import { formatDate, truncateText } from "@/lib/utils";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const metadata: Metadata = createPageMetadata({
   title: {
@@ -75,7 +76,7 @@ export default async function HomeLayout({
     ? {
         title: featuredNewsArticle.title,
         href: `/berita/${featuredNewsArticle.slug}`,
-        image: featuredNewsArticle.coverImage,
+        image: resolveR2PublicUrl(featuredNewsArticle.coverImage) || null,
         excerpt: truncateText(
           featuredNewsArticle.excerpt?.trim()
             ? featuredNewsArticle.excerpt

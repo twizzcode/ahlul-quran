@@ -20,6 +20,7 @@ import {
   stripHtmlTags,
 } from "@/lib/content/article-content";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 type ArtikelDetailPageProps = {
   params: Promise<{ slug: string }>;
@@ -63,6 +64,7 @@ export async function generateMetadata({ params }: ArtikelDetailPageProps): Prom
   const publishedDate = article.publishedAt ?? article.createdAt;
   const description = getDescription(article);
   const articleUrl = `/artikel/${article.slug}`;
+  const coverImage = resolveR2PublicUrl(article.coverImage);
 
   return {
     ...createPageMetadata({
@@ -77,7 +79,7 @@ export async function generateMetadata({ params }: ArtikelDetailPageProps): Prom
       publishedTime: publishedDate.toISOString(),
       authors: [article.author.name],
       url: articleUrl,
-      images: article.coverImage ? [article.coverImage] : [],
+      images: coverImage ? [coverImage] : [],
     },
   };
 }
@@ -93,7 +95,8 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
   const publishedDate = article.publishedAt ?? article.createdAt;
   const readingTime = getReadingTime(article.content);
   const isHtmlContent = isProbablyHtml(article.content);
-  const safeHtml = sanitizeArticleHtml(article.content);
+  const safeHtml = sanitizeArticleHtml(article.content, resolveR2PublicUrl);
+  const coverImage = resolveR2PublicUrl(article.coverImage);
   const [profile, relatedArticlesRaw, activeCampaigns] = await Promise.all([
     getMasjidProfileData(),
     dbQuery.article.findMany({
@@ -122,8 +125,7 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
       title: item.title,
       slug: item.slug,
       href: `/artikel/${item.slug}`,
-      coverImage: item.coverImage,
-      categoryName: item.category?.name ?? null,
+      coverImage: resolveR2PublicUrl(item.coverImage),
       publishedAt: (item.publishedAt ?? item.createdAt).toISOString(),
     }));
   const featuredCampaign =
@@ -172,7 +174,7 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
 
             <div className="mt-5 flex items-center gap-2">
               <span className="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium">
-                {article.category?.name ?? "Umum"}
+                Artikel
               </span>
               <span className="text-sm text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3" />
@@ -180,10 +182,10 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
               </span>
             </div>
 
-            {article.coverImage && (
+            {coverImage && (
               <div className="relative mt-8 aspect-[4/3] w-full overflow-hidden rounded-lg">
                 <Image
-                  src={article.coverImage}
+                  src={coverImage}
                   alt={article.title}
                   fill
                   className="object-cover"

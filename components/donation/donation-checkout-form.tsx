@@ -124,7 +124,7 @@ export function DonationCheckoutForm({
       type: "bank" as const,
       title: account.bankName,
       description: `Transfer ke rekening ${account.bankHolder}`,
-      logoUrl: account.logoUrl || getBankOptionByLabel(account.bankName)?.logoUrl || "",
+      logoUrl: getBankOptionByLabel(account.bankName)?.logoUrl || account.logoUrl || "",
       bankAccount: account.bankAccount,
       bankHolder: account.bankHolder,
     })),
@@ -135,7 +135,7 @@ export function DonationCheckoutForm({
             type: "qris" as const,
             title: "QRIS",
             description: `Bayar ke ${campaign.qrisHolderName || "merchant QRIS"}`,
-            logoUrl: campaign.logoUrl,
+            logoUrl: "/banks/qris.png",
           },
         ]
       : []),
@@ -255,12 +255,14 @@ export function DonationCheckoutForm({
           <article>
             <div className="grid gap-5 md:grid-cols-[210px_minmax(0,1fr)] md:items-start">
               <div className="relative h-40 overflow-hidden rounded-[20px] bg-emerald-50 md:h-[170px]">
-                <Image
-                  src={campaign.coverImage || "/Gambar-masjid.png"}
-                  alt={campaign.title}
-                  fill
-                  className="object-cover"
-                />
+                {campaign.coverImage ? (
+                  <Image
+                    src={campaign.coverImage}
+                    alt={campaign.title}
+                    fill
+                    className="object-cover"
+                  />
+                ) : null}
               </div>
 
               <div className="min-w-0">

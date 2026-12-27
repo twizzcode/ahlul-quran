@@ -3,6 +3,7 @@ import dbQuery from "@/lib/data/db-query";
 import { GalleryShowcase } from "@/components/content/gallery-showcase";
 import { PageIntro } from "@/components/content/page-intro";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const metadata: Metadata = createPageMetadata({
   title: "Galeri",
@@ -46,7 +47,7 @@ export default async function GaleriPage() {
               createdAt: gallery.createdAt.toISOString(),
               images: gallery.images.map((image) => ({
                 id: image.id,
-                url: image.url,
+                url: resolveR2PublicUrl(image.url),
                 caption: image.caption,
               })),
             }))}

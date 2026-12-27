@@ -73,7 +73,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }, [isProfileOpen])
 
   return (
-    <Sidebar collapsible="none" variant="sidebar" {...props}>
+    <Sidebar collapsible="offcanvas" variant="sidebar" className="admin-theme" {...props}>
       <SidebarHeader className="border-b border-white/10 px-2 pb-4">
         <div className="flex items-center gap-3 rounded-xl px-3 py-3">
           <div className="flex size-10 items-center justify-center overflow-hidden bg-white ring-1 ring-white/10">

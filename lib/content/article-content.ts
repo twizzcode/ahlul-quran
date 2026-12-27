@@ -23,8 +23,12 @@ export function isProbablyHtml(content: string) {
   return /<\/?[a-z][\s\S]*>/i.test(decodeHtmlEntities(content));
 }
 
-export function sanitizeArticleHtml(content: string) {
+export function sanitizeArticleHtml(
+  content: string,
+  resolveAssetUrl: (value: string) => string = (value) => value,
+) {
   return decodeHtmlEntities(content)
+    .replace(/\ssrc\s*=\s*(["'])([^"']+)\1/gi, (_, quote, src) => ` src=${quote}${resolveAssetUrl(src)}${quote}`)
     .replace(
       /<\s*(script|style|iframe|object|embed|form|input|button|link|meta)[^>]*>[\s\S]*?<\s*\/\s*\1>/gi,
       ""

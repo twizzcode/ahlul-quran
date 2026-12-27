@@ -1,30 +1,42 @@
 import { eq } from "drizzle-orm";
 import { getAdminRequestContext } from "@/lib/auth/admin-session";
+import {
+  deleteUnusedArticleAssets,
+  getRemovedArticleAssetUrls,
+} from "@/lib/content/article-assets";
 import type { PublicArticleType } from "@/lib/content/public-articles";
-import { apiError, apiSuccess, generateSlug } from "@/lib/utils";
+import { toR2StoragePath } from "@/lib/storage/r2";
+import { apiError, apiSuccess } from "@/lib/utils";
 import { db } from "@/src";
-import { article, articleCategory } from "@/src/db/schema";
+import { article } from "@/src/db/schema";
 
-async function resolveCategoryId(categoryId?: string | null, categoryName?: string | null) {
-  if (categoryName?.trim()) {
-    const name = categoryName.trim();
-    let slug = generateSlug(name) || crypto.randomUUID().slice(0, 8);
-    let counter = 1;
-    while (await db.query.articleCategory.findFirst({ where: eq(articleCategory.slug, slug), columns: { id: true } })) {
-      slug = `${generateSlug(name)}-${counter}`;
-      counter += 1;
-    }
-
-    const [created] = await db.insert(articleCategory).values({
-      id: crypto.randomUUID(),
-      name,
-      slug,
-    }).returning({ id: articleCategory.id });
-
-    return created.id;
+export async function DELETE(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const context = await getAdminRequestContext();
+  if (!context) {
+    return apiError("Unauthorized", 401);
   }
 
-  return categoryId?.trim() || null;
+  const { slug } = await params;
+  const existing = await db.query.article.findFirst({ where: eq(article.slug, slug) });
+  if (!existing) {
+    return apiError("Artikel tidak ditemukan.", 404);
+  }
+
+  const [deleted] = await db
+    .delete(article)
+    .where(eq(article.slug, slug))
+    .returning({ id: article.id });
+
+  if (!deleted) {
+    return apiError("Artikel tidak ditemukan.", 404);
+  }
+
+  await deleteUnusedArticleAssets(
+    getRemovedArticleAssetUrls(existing, { coverImage: null, content: null }),
+    existing.id,
+  );
+
+  return apiSuccess({ id: deleted.id }, "Artikel berhasil dihapus.");
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -43,9 +55,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
   const title = String(payload.title ?? "").trim();
   const content = String(payload.content ?? "").trim();
   const excerpt = payload.excerpt ? String(payload.excerpt).trim() : null;
-  const coverImage = payload.coverImage ? String(payload.coverImage).trim() : null;
+  const coverImage = toR2StoragePath(payload.coverImage);
   const type: PublicArticleType = payload.type === "berita" ? "berita" : "artikel";
-  const categoryId = await resolveCategoryId(payload.categoryId, payload.categoryName);
 
   if (title.length < 3 || content.length < 10) {
     return apiError("Data artikel tidak valid.", 400);
@@ -57,10 +68,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ sl
     content,
     coverImage,
     type,
-    categoryId,
     donationCampaignId: type === "berita" ? (payload.donationCampaignId ? String(payload.donationCampaignId).trim() : null) : null,
     updatedAt: new Date(),
   }).where(eq(article.slug, slug)).returning();
+
+  await deleteUnusedArticleAssets(
+    getRemovedArticleAssetUrls(existing, { coverImage, content }),
+    existing.id,
+  );
 
   return apiSuccess(updated, `${type === "berita" ? "Berita" : "Artikel"} berhasil diperbarui.`);
 }

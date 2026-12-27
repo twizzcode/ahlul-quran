@@ -144,7 +144,7 @@ export function HomeNavbar({
 
   return (
     <>
-      <Navbar className="fixed inset-x-0 top-0 z-[100]">
+      <Navbar className="fixed inset-x-0 top-0 z-[100] px-4 sm:px-6 lg:px-8">
         <NavBody className="group/home-nav min-h-[var(--home-nav-height)] min-w-0 max-w-7xl bg-white px-4 text-emerald-900 shadow-none backdrop-blur md:px-0 data-[scrolled=true]:bg-white">
           <Brand profile={profile} />
           <nav className="absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-2 lg:flex">
@@ -184,12 +184,14 @@ export function HomeNavbar({
                     className="group rounded-xl p-3 transition-colors hover:bg-emerald-50/60"
                   >
                     <div className="relative h-40 overflow-hidden rounded-lg">
-                      <Image
-                        src={featuredNews?.image || "/Gambar-masjid.png"}
-                        alt={featuredNews?.title ?? "Berita utama"}
-                        fill
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
+                      {featuredNews?.image ? (
+                        <Image
+                          src={featuredNews.image}
+                          alt={featuredNews.title}
+                          fill
+                          className="object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : null}
                       <div className="absolute inset-0 bg-black/35" />
                       <div className="absolute bottom-3 left-3 right-3 text-white">
                         <p className="text-xs uppercase tracking-wide text-white/80">
@@ -283,12 +285,14 @@ export function HomeNavbar({
                     className="group rounded-xl p-3 transition-colors hover:bg-emerald-50/60"
                   >
                     <div className="relative h-40 overflow-hidden rounded-lg">
-                      <Image
-                        src="/Gambar-masjid.png"
-                        alt="Profil Masjid"
-                        fill
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
+                      {profile.bannerUrl ? (
+                        <Image
+                          src={profile.bannerUrl}
+                          alt={profile.heroTitle || profile.name}
+                          fill
+                          className="object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : null}
                       <div className="absolute inset-0 bg-black/35" />
                       <div className="absolute bottom-3 left-3 right-3 text-white">
                         <p className="text-xs uppercase tracking-wide text-white/80">

@@ -1,26 +1,40 @@
 import dbQuery from "@/lib/data/db-query";
-import { deleteFromR2, extractKeyFromUrl, isManagedR2Url } from "@/lib/storage/r2";
+import { deleteFromR2, extractKeyFromUrl, isManagedR2Url, toR2StoragePath } from "@/lib/storage/r2";
 
-type GalleryImageSource = {
+export type GalleryImageSource = {
   images: Array<{
     url: string;
   }>;
 };
 
+function getManagedGalleryAssetKey(url: string) {
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.startsWith("/") || trimmed.startsWith("data:") || trimmed.startsWith("blob:")) {
+    return null;
+  }
+
+  if (isManagedR2Url(trimmed)) {
+    return extractKeyFromUrl(trimmed);
+  }
+
+  const key = toR2StoragePath(trimmed);
+  return key && !/^https?:\/\//i.test(key) ? key : null;
+}
+
 export function getManagedGalleryAssetUrls(source: GalleryImageSource) {
   return source.images
-    .map((image) => image.url)
-    .filter((url) => typeof url === "string" && isManagedR2Url(url));
+    .map((image) => getManagedGalleryAssetKey(image.url))
+    .filter((key): key is string => Boolean(key));
 }
 
 export function getRemovedGalleryAssetUrls(
   previous: GalleryImageSource,
   next: GalleryImageSource
 ) {
-  const previousUrls = new Set(getManagedGalleryAssetUrls(previous));
-  const nextUrls = new Set(getManagedGalleryAssetUrls(next));
+  const previousKeys = new Set(getManagedGalleryAssetUrls(previous));
+  const nextKeys = new Set(getManagedGalleryAssetUrls(next));
 
-  return [...previousUrls].filter((url) => !nextUrls.has(url));
+  return [...previousKeys].filter((key) => !nextKeys.has(key));
 }
 
 export async function deleteUnusedGalleryAssets(
@@ -32,9 +46,10 @@ export async function deleteUnusedGalleryAssets(
   }
 
   for (const url of urls) {
+    const key = getManagedGalleryAssetKey(url) ?? url;
     const usageCount = await dbQuery.galleryImage.count({
       where: {
-        url,
+        url: key,
         ...(currentGalleryId ? { galleryId: { not: currentGalleryId } } : {}),
       },
     });
@@ -44,9 +59,9 @@ export async function deleteUnusedGalleryAssets(
     }
 
     try {
-      await deleteFromR2(extractKeyFromUrl(url));
+      await deleteFromR2(key);
     } catch (error) {
-      console.error("Failed to delete gallery asset from R2:", url, error);
+      console.error("Failed to delete gallery asset from R2:", key, error);
     }
   }
 }

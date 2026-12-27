@@ -11,7 +11,6 @@ export const createArticleSchema = z.object({
   coverImage: z.string().url().optional(),
   type: z.enum(["berita", "artikel"]).default("artikel"),
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
-  categoryId: z.string().optional(),
   donationCampaignId: z.string().optional(),
 });
 

@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const metadata: Metadata = createPageMetadata({
   title: "Beranda",
@@ -133,7 +134,7 @@ export default async function HomePage() {
     id: article.id,
     slug: article.slug,
     title: article.title,
-    coverImage: article.coverImage,
+    coverImage: resolveR2PublicUrl(article.coverImage),
     excerpt: article.excerpt?.trim()
       ? article.excerpt
       : truncateText(stripHtmlTags(article.content), 160),
@@ -141,9 +142,6 @@ export default async function HomePage() {
     readingTime: getReadingTime(article.content),
     type: getPublicArticleType(article),
   }));
-  const displayedArticles =
-    latestHomeContentItems.length > 0 ? latestHomeContentItems : latestArticles.slice(0, 4);
-
   const donationCampaigns = campaigns.map((campaign) => {
     const collectedAmount = campaign.donations.reduce((sum, d) => sum + d.amount, 0);
     const progress =
@@ -156,7 +154,7 @@ export default async function HomePage() {
       slug: campaign.slug,
       title: campaign.title,
       description: campaign.description,
-      coverImage: campaign.coverImage,
+      coverImage: resolveR2PublicUrl(campaign.coverImage),
       targetAmount: campaign.targetAmount,
       collectedAmount,
       progress,
@@ -198,7 +196,7 @@ export default async function HomePage() {
         slug: selectedHomepageCampaignRaw.slug,
         title: selectedHomepageCampaignRaw.title,
         description: selectedHomepageCampaignRaw.description,
-        coverImage: selectedHomepageCampaignRaw.coverImage,
+        coverImage: resolveR2PublicUrl(selectedHomepageCampaignRaw.coverImage),
         targetAmount: selectedHomepageCampaignRaw.targetAmount,
         collectedAmount,
         progress,
@@ -240,17 +238,7 @@ export default async function HomePage() {
   const featureProfileButtonText = profile.homepageFeatureProfileButtonText.trim()
     || "Lihat Profil Markas";
 
-  const heroImage =
-    profile.bannerUrl || homepageCampaign?.coverImage || "/Gambar-masjid.png";
-
-  const ctaFallbackImages = [
-    donationCampaigns[0]?.coverImage || "/Gambar-masjid.png",
-    homepageCampaign?.coverImage || "/Gambar-masjid.png",
-    displayedArticles[0]?.coverImage || "/Gambar-masjid.png",
-    donationCampaigns[1]?.coverImage || "/Gambar-masjid.png",
-    displayedArticles[1]?.coverImage || "/Gambar-masjid.png",
-    donationCampaigns[2]?.coverImage || "/Gambar-masjid.png",
-  ];
+  const heroImage = profile.bannerUrl;
 
   const ctaMasonryItems = (profile.homepageCtaCards.length > 0
     ? profile.homepageCtaCards
@@ -261,9 +249,9 @@ export default async function HomePage() {
         { title: "Gerakan Umat", imageUrl: "" },
         { title: "Pembinaan", imageUrl: "" },
         { title: "Pelayanan Sosial", imageUrl: "" },
-      ]).map((item, index) => ({
+      ]).map((item) => ({
     title: item.title,
-    image: item.imageUrl || ctaFallbackImages[index] || "/Gambar-masjid.png",
+    image: item.imageUrl,
     className: "h-44",
   }));
 
@@ -271,7 +259,7 @@ export default async function HomePage() {
     quote: item.quote,
     name: item.name,
     role: item.role,
-    imgSrc: item.imageUrl || "/logo.webp",
+    imgSrc: item.imageUrl || "/user.webp",
     socialPlatform: item.socialPlatform,
     socialUrl: item.socialUrl,
   }));
@@ -280,13 +268,15 @@ export default async function HomePage() {
     <>
       {/* ─── Hero Section ─── */}
       <section className="relative mt-[var(--home-nav-height)] w-full min-h-[calc(85vh-var(--home-nav-height))] overflow-hidden">
-        <Image
-          src={heroImage}
-          alt={featureTitle}
-          fill
-          priority
-          className="object-cover"
-        />
+        {heroImage ? (
+          <Image
+            src={heroImage}
+            alt={featureTitle}
+            fill
+            priority
+            className="object-cover"
+          />
+        ) : null}
         <div className="absolute inset-0 bg-emerald-950/10" />
         <div className="absolute inset-0 bg-[radial-gradient(135%_100%_at_18%_22%,rgba(16,112,74,0.94)_0%,rgba(16,112,74,0.76)_32%,rgba(16,112,74,0.5)_60%,rgba(16,112,74,0.18)_84%,rgba(16,112,74,0)_100%)]" />
         <div className="absolute inset-0 bg-[linear-gradient(112deg,rgba(8,76,53,0.68)_0%,rgba(8,76,53,0.38)_46%,rgba(8,76,53,0.14)_74%,rgba(8,76,53,0)_100%)]" />
@@ -393,7 +383,7 @@ export default async function HomePage() {
           </div>
 
           {donationCampaigns.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 xl:gap-5">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 xl:gap-5">
               {donationCampaigns.map((campaign) => {
                 const visibleSupporters = campaign.supporters.slice(0, 5);
                 const extraSupporters = Math.max(
@@ -409,12 +399,14 @@ export default async function HomePage() {
                     <Link href={`/donasi/${campaign.slug}`} className="block">
                       <div className="flex h-full flex-col">
                         <div className="relative aspect-[4/3] overflow-hidden">
-                          <Image
-                            src={campaign.coverImage || "/Gambar-masjid.png"}
-                            alt={campaign.title}
-                            fill
-                            className="object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
+                          {campaign.coverImage ? (
+                            <Image
+                              src={campaign.coverImage}
+                              alt={campaign.title}
+                              fill
+                              className="object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : null}
                         </div>
 
                         <div className="min-w-0 p-4 pt-3">
@@ -557,12 +549,14 @@ export default async function HomePage() {
                     key={item.title}
                     className={`group relative overflow-hidden rounded-xl shadow-sm ring-1 ring-black/5 ${item.className}`}
                   >
-                    <Image
-                      src={item.image}
-                      alt={item.title}
-                      fill
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
+                    {item.image ? (
+                      <Image
+                        src={item.image}
+                        alt={item.title}
+                        fill
+                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : null}
                     {/*<div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(2,12,10,0.22)_0%,rgba(2,12,10,0.38)_34%,rgba(2,12,10,0.86)_100%)]" />*/}
                     <div className="absolute inset-x-3 bottom-3">
                       <p className="text-sm font-semibold text-white">{item.title}</p>
@@ -576,12 +570,14 @@ export default async function HomePage() {
                     key={item.title}
                     className={`group relative overflow-hidden rounded-xl shadow-sm ring-1 ring-black/5 ${item.className}`}
                   >
-                    <Image
-                      src={item.image}
-                      alt={item.title}
-                      fill
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
+                    {item.image ? (
+                      <Image
+                        src={item.image}
+                        alt={item.title}
+                        fill
+                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    ) : null}
                     {/*<div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(2,12,10,0.22)_0%,rgba(2,12,10,0.38)_34%,rgba(2,12,10,0.86)_100%)]" />*/}
                     <div className="absolute inset-x-3 bottom-3">
                       <p className="text-sm font-semibold text-white">{item.title}</p>

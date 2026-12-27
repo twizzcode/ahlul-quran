@@ -191,7 +191,7 @@ export function DonationPageClient({
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-[calc(var(--home-nav-height)+1rem)] md:px-0">
+    <div className="mx-auto w-full max-w-7xl px-4 pb-12 pt-[calc(var(--home-nav-height)+1rem)] sm:px-6 lg:px-8">
       <PageIntro
         className="mb-12"
         title="Donasi Online"
@@ -292,7 +292,7 @@ export function DonationPageClient({
                   : "Belum ada campaign yang masih aktif."}
             </div>
           ) : (
-            <div id="donation-grid" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div id="donation-grid" className="grid grid-cols-2 gap-3 sm:gap-4 2xl:grid-cols-3">
               {paginatedCampaigns.map((campaign) => {
                 const visibleSupporters = campaign.supporters.slice(0, 5);
                 const extraSupporters = Math.max(campaign.supporters.length - visibleSupporters.length, 0);
@@ -305,12 +305,14 @@ export function DonationPageClient({
                     <Link href={`/donasi/${campaign.slug}`} className="block">
                       <div className="flex h-full flex-col">
                         <div className="relative aspect-[4/3] overflow-hidden">
-                          <Image
-                            src={campaign.coverImage || "/Gambar-masjid.png"}
-                            alt={campaign.title}
-                            fill
-                            className="object-cover transition-transform duration-300 group-hover:scale-105"
-                          />
+                          {campaign.coverImage ? (
+                            <Image
+                              src={campaign.coverImage}
+                              alt={campaign.title}
+                              fill
+                              className="object-cover transition-transform duration-300 group-hover:scale-105"
+                            />
+                          ) : null}
                         </div>
 
                         <div className="min-w-0 p-4 pt-3">

@@ -93,10 +93,40 @@ function getCtaSectionSnapshot(form: {
   });
 }
 
-export function DashboardHomepageForm({ initialData, campaigns }: DashboardHomepageFormProps) {
-  const router = useRouter();
+function getHomepageSectionPayload(form: ReturnType<typeof getInitialHomepageForm>, section?: string) {
+  if (section === "hero") {
+    return {
+      bannerUrl: form.bannerUrl,
+      homepageFeatureBadge: form.homepageFeatureBadge,
+      homepageFeatureTitle: form.homepageFeatureTitle,
+      homepageFeatureDescription: form.homepageFeatureDescription,
+      homepageFeatureDonationEnabled: form.homepageFeatureDonationEnabled,
+      homepageFeatureCampaignId: form.homepageFeatureCampaignId,
+      homepageFeaturePrimaryButtonText: form.homepageFeaturePrimaryButtonText,
+      homepageFeatureProfileButtonText: form.homepageFeatureProfileButtonText,
+    };
+  }
+
+  if (section === "testimonials") {
+    return { homepageTestimonials: form.homepageTestimonials };
+  }
+
+  if (section === "cta") {
+    return {
+      homepageCtaTitle: form.homepageCtaTitle,
+      homepageCtaDescription: form.homepageCtaDescription,
+      homepageCtaButtonText: form.homepageCtaButtonText,
+      homepageCtaCards: form.homepageCtaCards,
+    };
+  }
+
+  return form;
+}
+
+function getInitialHomepageForm(initialData: MasjidProfileData) {
   const ctaCards = Array.from({ length: 6 }, (_, index) => initialData.homepageCtaCards[index] ?? { title: "", imageUrl: "" });
-  const initialForm = {
+
+  return {
     name: initialData.name,
     description: initialData.description,
     foundationName: initialData.foundationName,
@@ -118,6 +148,11 @@ export function DashboardHomepageForm({ initialData, campaigns }: DashboardHomep
     homepageCtaButtonText: initialData.homepageCtaButtonText,
     homepageCtaCards: ctaCards,
   };
+}
+
+export function DashboardHomepageForm({ initialData, campaigns }: DashboardHomepageFormProps) {
+  const router = useRouter();
+  const initialForm = useMemo(() => getInitialHomepageForm(initialData), [initialData]);
   const [form, setForm] = useState(initialForm);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -182,7 +217,7 @@ export function DashboardHomepageForm({ initialData, campaigns }: DashboardHomep
       const response = await fetch("/api/masjid-profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(getHomepageSectionPayload(form, submittedSection)),
       });
       const result = await response.json();
 

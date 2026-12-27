@@ -6,7 +6,6 @@ type ArticleDetailSidebarItem = {
   id: string;
   title: string;
   href: string;
-  categoryName: string | null;
   publishedAt: string;
 };
 
@@ -112,7 +111,7 @@ export function ArticleDetailSidebar({
                   className="group block py-4 transition-all duration-200 hover:translate-x-1"
                 >
                   <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-700/80">
-                    {item.categoryName ?? "Publikasi"}
+                    Publikasi
                   </p>
                   <h3 className="mt-2 line-clamp-3 text-sm font-semibold leading-6 capitalize text-slate-900 transition-colors group-hover:text-emerald-900">
                     {truncateText(item.title, 84)}

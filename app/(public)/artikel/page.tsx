@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
+import { PublicContentCard } from "@/components/content/public-content-card";
 import { PageIntro } from "@/components/content/page-intro";
 import { PublicContentSearch } from "@/components/content/public-content-search";
 import {
@@ -14,9 +13,9 @@ import {
 } from "@/components/ui/pagination";
 import dbQuery from "@/lib/data/db-query";
 import { getPublicArticleType, publicArticleSelect } from "@/lib/content/public-articles";
-import { formatDate, truncateText } from "@/lib/utils";
 import { stripHtmlTags } from "@/lib/content/article-content";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const metadata: Metadata = createPageMetadata({
   title: "Artikel",
@@ -123,46 +122,21 @@ export default async function ArtikelPage({
           Artikel belum tersedia untuk filter ini.
         </div>
       ) : (
-        <div className="space-y-4 xl:grid xl:grid-cols-2 xl:gap-6 xl:space-y-0">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:gap-6">
           {articles.map((article) => {
             const publishedDate = article.publishedAt ?? article.createdAt;
+            const coverImage = resolveR2PublicUrl(article.coverImage);
 
             return (
-              <Link
+              <PublicContentCard
                 key={article.id}
                 href={`/artikel/${article.slug}`}
-                className="group flex flex-col overflow-hidden rounded-[22px] border border-emerald-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-[0_18px_44px_rgba(15,23,42,0.06)] sm:flex-row sm:items-start"
-              >
-                {article.coverImage ? (
-                  <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-muted sm:w-44 xl:w-52">
-                    <Image
-                      src={article.coverImage}
-                      alt={article.title}
-                      fill
-                      className="object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                ) : (
-                  <div className="aspect-[4/3] w-full shrink-0 bg-muted sm:w-44 xl:w-52" />
-                )}
-
-                <div className="flex min-w-0 flex-1 flex-col justify-between self-stretch p-4">
-                  <div>
-                    <h2 className="line-clamp-2 text-base font-bold leading-tight text-slate-900 capitalize">
-                      {article.title}
-                    </h2>
-                    <p className="mt-3 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                      {truncateText(article.excerpt || stripHtmlTags(article.content), 120)}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>{formatDate(publishedDate)}</span>
-                    <span>•</span>
-                    <span>{getReadingTime(article.content)}</span>
-                  </div>
-                </div>
-              </Link>
+                title={article.title}
+                excerpt={article.excerpt || stripHtmlTags(article.content)}
+                coverImage={coverImage}
+                publishedAt={publishedDate}
+                readingTime={getReadingTime(article.content)}
+              />
             );
           })}
         </div>

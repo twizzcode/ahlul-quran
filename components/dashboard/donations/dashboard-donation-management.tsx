@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,6 +48,8 @@ export type DashboardCampaignLinkedArticle = {
   slug: string;
   publishedAt: string;
 };
+
+export type DashboardCampaignArticleOption = DashboardCampaignLinkedArticle;
 
 export type DashboardCampaignLinkedGallery = {
   id: string;
@@ -104,6 +107,29 @@ type DashboardDonationManagementProps = {
   mode: "donations" | "campaigns";
   initialCampaigns: DashboardCampaignItem[];
   initialDonations: DashboardDonationItem[];
+  campaignFilter?: {
+    q: string;
+  };
+  campaignPagination?: {
+    currentPage: number;
+    totalItems: number;
+    totalPages: number;
+  };
+  donationFilter?: {
+    q: string;
+    status: string;
+  };
+  donationPagination?: {
+    currentPage: number;
+    totalItems: number;
+    totalPages: number;
+  };
+  donationStats?: {
+    today: number;
+    week: number;
+    month: number;
+    total: number;
+  };
   galleryOptions?: DashboardCampaignGalleryOption[];
 };
 
@@ -175,8 +201,15 @@ export function DashboardDonationManagement({
   mode,
   initialCampaigns,
   initialDonations,
+  campaignFilter,
+  campaignPagination,
+  donationFilter,
+  donationPagination,
+  donationStats: initialDonationStats,
   galleryOptions = [],
 }: DashboardDonationManagementProps) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [campaigns, setCampaigns] = useState(initialCampaigns);
   const [donations, setDonations] = useState(initialDonations);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -188,14 +221,47 @@ export function DashboardDonationManagement({
   const [actionDialog, setActionDialog] = useState<DonationActionDialogState>(null);
   const [editDonation, setEditDonation] = useState<DonationEditState>(null);
   const [actionError, setActionError] = useState("");
-  const [statusFilter, setStatusFilter] = useState("__all__");
+  const [statusFilter, setStatusFilter] = useState(donationFilter?.status || "__all__");
   const [manualCampaignId, setManualCampaignId] = useState("__general__");
   const [isManualAnonymous, setIsManualAnonymous] = useState(false);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(donationFilter?.q || campaignFilter?.q || "");
   const [showExpiredCampaigns, setShowExpiredCampaigns] = useState(false);
   const [campaignDateSort, setCampaignDateSort] = useState<"newest" | "oldest">("newest");
   const isDonationMode = mode === "donations";
   const isCampaignMode = mode === "campaigns";
+
+  useEffect(() => {
+    if (!isDonationMode) return;
+
+    const timeoutId = window.setTimeout(() => {
+      const params = new URLSearchParams();
+      const normalizedSearch = search.trim();
+
+      if (normalizedSearch) params.set("q", normalizedSearch);
+      if (statusFilter !== "__all__") params.set("status", statusFilter);
+
+      const nextQuery = params.toString();
+      router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isDonationMode, pathname, router, search, statusFilter]);
+
+  useEffect(() => {
+    if (!isCampaignMode) return;
+
+    const timeoutId = window.setTimeout(() => {
+      const params = new URLSearchParams();
+      const normalizedSearch = search.trim();
+
+      if (normalizedSearch) params.set("q", normalizedSearch);
+
+      const nextQuery = params.toString();
+      router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
+    }, 500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [isCampaignMode, pathname, router, search]);
 
   function handleCampaignCreated(campaign: DashboardCampaignItem) {
     setCampaigns((prev) => [campaign, ...prev]);
@@ -249,6 +315,8 @@ export function DashboardDonationManagement({
   }
 
   const donationStats = useMemo(() => {
+    if (initialDonationStats) return initialDonationStats;
+
     const successDonations = donations.filter((item) => item.status === "SUCCESS");
     const { todayStart, weekStart, monthStart } = getDateRange();
 
@@ -268,7 +336,7 @@ export function DashboardDonationManagement({
     }
 
     return { today, week, month, total };
-  }, [donations]);
+  }, [donations, initialDonationStats]);
 
   const filteredDonations = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -289,6 +357,29 @@ export function DashboardDonationManagement({
       );
     });
   }, [donations, statusFilter, search]);
+
+  const buildCampaignPageHref = (page: number) => {
+    const params = new URLSearchParams();
+    const normalizedSearch = search.trim();
+
+    if (normalizedSearch) params.set("q", normalizedSearch);
+    if (page > 1) params.set("page", String(page));
+
+    const query = params.toString();
+    return query ? `/kampanye?${query}` : "/kampanye";
+  };
+
+  const buildDonationPageHref = (page: number) => {
+    const params = new URLSearchParams();
+    const normalizedSearch = search.trim();
+
+    if (normalizedSearch) params.set("q", normalizedSearch);
+    if (statusFilter !== "__all__") params.set("status", statusFilter);
+    if (page > 1) params.set("page", String(page));
+
+    const query = params.toString();
+    return query ? `/donasi?${query}` : "/donasi";
+  };
 
   const filteredCampaigns = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -868,7 +959,7 @@ export function DashboardDonationManagement({
             {search.trim() ? "Kampanye tidak ditemukan." : showExpiredCampaigns ? "Belum ada kampanye." : "Belum ada kampanye yang masih aktif."}
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {filteredCampaigns.map((campaign) => (
               <article
                 key={campaign.id}
@@ -946,6 +1037,29 @@ export function DashboardDonationManagement({
             ))}
           </div>
         )}
+        {campaignPagination && campaignPagination.totalPages > 1 ? (
+          <div className="mt-5 flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-muted-foreground">
+              Menampilkan {filteredCampaigns.length} dari {campaignPagination.totalItems} kampanye. Halaman {campaignPagination.currentPage} dari {campaignPagination.totalPages}.
+            </p>
+            <div className="flex gap-2">
+              <Link
+                href={buildCampaignPageHref(Math.max(1, campaignPagination.currentPage - 1))}
+                aria-disabled={campaignPagination.currentPage === 1}
+                className={campaignPagination.currentPage === 1 ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50" : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"}
+              >
+                Sebelumnya
+              </Link>
+              <Link
+                href={buildCampaignPageHref(Math.min(campaignPagination.totalPages, campaignPagination.currentPage + 1))}
+                aria-disabled={campaignPagination.currentPage === campaignPagination.totalPages}
+                className={campaignPagination.currentPage === campaignPagination.totalPages ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50" : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"}
+              >
+                Berikutnya
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </section>
       ) : null}
 
@@ -1071,6 +1185,29 @@ export function DashboardDonationManagement({
               )}
             </tbody>
           </table>
+          {donationPagination && donationPagination.totalPages > 1 ? (
+            <div className="flex flex-col gap-3 border-t px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-muted-foreground">
+                Menampilkan {filteredDonations.length} dari {donationPagination.totalItems} donasi. Halaman {donationPagination.currentPage} dari {donationPagination.totalPages}.
+              </p>
+              <div className="flex gap-2">
+                <Link
+                  href={buildDonationPageHref(Math.max(1, donationPagination.currentPage - 1))}
+                  aria-disabled={donationPagination.currentPage === 1}
+                  className={donationPagination.currentPage === 1 ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50" : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"}
+                >
+                  Sebelumnya
+                </Link>
+                <Link
+                  href={buildDonationPageHref(Math.min(donationPagination.totalPages, donationPagination.currentPage + 1))}
+                  aria-disabled={donationPagination.currentPage === donationPagination.totalPages}
+                  className={donationPagination.currentPage === donationPagination.totalPages ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50" : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"}
+                >
+                  Berikutnya
+                </Link>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <AlertDialog open={actionDialog !== null} onOpenChange={(open) => !open && setActionDialog(null)}>

@@ -1,7 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
   boolean,
-  date,
   doublePrecision,
   index,
   integer,
@@ -21,13 +20,6 @@ export const articleStatus = pgEnum("article_status", [
 
 export const articleType = pgEnum("article_type", ["berita", "artikel"]);
 
-export const eventStatus = pgEnum("event_status", [
-  "UPCOMING",
-  "ONGOING",
-  "COMPLETED",
-  "CANCELLED",
-]);
-
 export const donationStatus = pgEnum("donation_status", [
   "PENDING",
   "SUCCESS",
@@ -36,8 +28,6 @@ export const donationStatus = pgEnum("donation_status", [
   "CHALLENGE",
   "CANCELED",
 ]);
-
-export const financialType = pgEnum("financial_type", ["INCOME", "EXPENSE"]);
 
 export const masjidProfile = pgTable("masjid_profile", {
   id: text("id").primaryKey(),
@@ -101,12 +91,6 @@ export const masjidProfile = pgTable("masjid_profile", {
     .notNull(),
 });
 
-export const articleCategory = pgTable("article_category", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull().unique(),
-  slug: text("slug").notNull().unique(),
-});
-
 export const donationCampaign = pgTable(
   "donation_campaign",
   {
@@ -143,7 +127,6 @@ export const article = pgTable(
     authorId: text("author_id")
       .notNull()
       .references(() => user.id),
-    categoryId: text("category_id").references(() => articleCategory.id),
     donationCampaignId: text("donation_campaign_id").references(
       () => donationCampaign.id,
       { onDelete: "set null" },
@@ -159,35 +142,8 @@ export const article = pgTable(
     index("article_slug_idx").on(table.slug),
     index("article_type_idx").on(table.type),
     index("article_status_idx").on(table.status),
+    index("article_updatedAt_idx").on(table.updatedAt),
     index("article_donationCampaignId_idx").on(table.donationCampaignId),
-  ],
-);
-
-export const event = pgTable(
-  "event",
-  {
-    id: text("id").primaryKey(),
-    title: text("title").notNull(),
-    slug: text("slug").notNull().unique(),
-    description: text("description").notNull(),
-    coverImage: text("cover_image"),
-    location: text("location"),
-    startDate: timestamp("start_date").notNull(),
-    endDate: timestamp("end_date"),
-    status: eventStatus("status").default("UPCOMING").notNull(),
-    isRecurring: boolean("is_recurring").default(false).notNull(),
-    authorId: text("author_id")
-      .notNull()
-      .references(() => user.id),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-  (table) => [
-    index("event_slug_idx").on(table.slug),
-    index("event_status_idx").on(table.status),
   ],
 );
 
@@ -209,7 +165,7 @@ export const donation = pgTable(
     bankHolder: text("bank_holder"),
     paidAt: timestamp("paid_at"),
     userId: text("user_id").references(() => user.id),
-    campaignId: text("campaign_id").references(() => donationCampaign.id),
+    campaignId: text("campaign_id").references(() => donationCampaign.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -219,6 +175,8 @@ export const donation = pgTable(
   (table) => [
     index("donation_orderId_idx").on(table.orderId),
     index("donation_status_idx").on(table.status),
+    index("donation_campaignId_idx").on(table.campaignId),
+    index("donation_createdAt_idx").on(table.createdAt),
   ],
 );
 
@@ -251,35 +209,8 @@ export const galleryImage = pgTable("gallery_image", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-export const financialRecord = pgTable(
-  "financial_record",
-  {
-    id: text("id").primaryKey(),
-    date: date("date").notNull(),
-    description: text("description").notNull(),
-    amount: doublePrecision("amount").notNull(),
-    type: financialType("type").notNull(),
-    category: text("category"),
-    receiptUrl: text("receipt_url"),
-    notes: text("notes"),
-    createdAt: timestamp("created_at").defaultNow().notNull(),
-    updatedAt: timestamp("updated_at")
-      .defaultNow()
-      .$onUpdate(() => new Date())
-      .notNull(),
-  },
-  (table) => [
-    index("financial_record_date_idx").on(table.date),
-    index("financial_record_type_idx").on(table.type),
-  ],
-);
-
 export const articleRelations = relations(article, ({ one }) => ({
   author: one(user, { fields: [article.authorId], references: [user.id] }),
-  category: one(articleCategory, {
-    fields: [article.categoryId],
-    references: [articleCategory.id],
-  }),
   donationCampaign: one(donationCampaign, {
     fields: [article.donationCampaignId],
     references: [donationCampaign.id],

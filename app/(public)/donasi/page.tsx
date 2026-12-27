@@ -3,6 +3,7 @@ import dbQuery from "@/lib/data/db-query";
 import { DonationPageClient, type DonationCampaignView, type DonationItemView } from "@/components/donation/donation-page-client";
 import type { DonorHighlightItem } from "@/components/shared/animated-tooltip-demo";
 import { createPageMetadata } from "@/lib/seo";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 export const metadata: Metadata = createPageMetadata({
   title: "Donasi",
@@ -63,7 +64,7 @@ export default async function DonasiPage() {
       slug: campaign.slug,
       title: campaign.title,
       description: campaign.description,
-      coverImage: campaign.coverImage,
+      coverImage: resolveR2PublicUrl(campaign.coverImage),
       targetAmount: campaign.targetAmount,
       collectedAmount,
       progress,

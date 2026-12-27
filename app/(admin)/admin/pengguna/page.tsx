@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, count, eq, ilike, or } from "drizzle-orm";
 import { PublicContentSearch } from "@/components/content/public-content-search";
 import { UserRoleUpdateForm } from "@/components/dashboard/users/user-role-update-form";
 import { getAdminRequestContext } from "@/lib/auth/admin-session";
@@ -17,14 +18,21 @@ import { user } from "@/src/db/schema";
 
 export const dynamic = "force-dynamic";
 
-const ADMIN_SECTION_ROLES = ["DEVELOPER", "OWNER", "ADMIN"] as const;
-
 function formatJoinedDate(value: Date) {
   return new Intl.DateTimeFormat("id-ID", {
     day: "2-digit",
     month: "long",
     year: "numeric",
   }).format(value);
+}
+
+function getInitials(name: string) {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 }
 
 function getRoleBadgeClass(role: string) {
@@ -87,59 +95,92 @@ async function updateUserRole(formData: FormData) {
   revalidatePath("/admin/pengguna");
 }
 
-export default async function DashboardPenggunaPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+const JAMAAH_PAGE_SIZE = 25;
+
+export default async function DashboardPenggunaPage({ searchParams }: { searchParams: Promise<{ page?: string; q?: string }> }) {
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
+  const currentPage = Math.max(1, Number(params.page) || 1);
+  const offset = (currentPage - 1) * JAMAAH_PAGE_SIZE;
   const context = await getAdminRequestContext();
   const currentUser = context?.user;
   const canEditRoles = canManageUserRoles(currentUser?.role);
   const assignableRoles = getAssignableUserRoles(currentUser?.role);
 
-  const users = await db.query.user.findMany({
-    orderBy: [asc(user.role), asc(user.createdAt)],
-    columns: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      createdAt: true,
-    },
-  });
+  const jamaahWhere = q
+    ? and(eq(user.role, "JAMAAH"), or(ilike(user.name, `%${q}%`), ilike(user.email, `%${q}%`)))
+    : eq(user.role, "JAMAAH");
 
-  void and;
+  const [adminUsers, filteredJamaahUsers, jamaahCountRows, roleCountRows] = await Promise.all([
+    db.query.user.findMany({
+      where: or(eq(user.role, "DEVELOPER"), eq(user.role, "OWNER"), eq(user.role, "ADMIN")),
+      orderBy: [asc(user.role), asc(user.createdAt)],
+      columns: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
+    }),
+    db.query.user.findMany({
+      where: jamaahWhere,
+      orderBy: [asc(user.createdAt)],
+      limit: JAMAAH_PAGE_SIZE,
+      offset,
+      columns: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
+    }),
+    db.select({ value: count() }).from(user).where(jamaahWhere),
+    db.select({ role: user.role, value: count() }).from(user).groupBy(user.role),
+  ]);
 
-  const adminUsers = users.filter((item) => ADMIN_SECTION_ROLES.includes(item.role as (typeof ADMIN_SECTION_ROLES)[number]));
-  const jamaahUsers = users.filter((item) => item.role === "JAMAAH");
-  const filteredJamaahUsers = q
-    ? jamaahUsers.filter((item) => {
-        const haystack = `${item.name} ${item.email}`.toLowerCase();
-        return haystack.includes(q.toLowerCase());
-      })
-    : jamaahUsers;
+  const roleCounts = Object.fromEntries(roleCountRows.map((item) => [item.role, item.value]));
+  const jamaahTotal = jamaahCountRows[0]?.value ?? 0;
+  const totalPages = Math.max(1, Math.ceil(jamaahTotal / JAMAAH_PAGE_SIZE));
 
   const stats = {
-    total: users.length,
-    developer: users.filter((item) => item.role === "DEVELOPER").length,
-    owner: users.filter((item) => item.role === "OWNER").length,
-    admin: users.filter((item) => item.role === "ADMIN").length,
-    jamaah: jamaahUsers.length,
+    total: roleCountRows.reduce((sum, item) => sum + item.value, 0),
+    developer: roleCounts.DEVELOPER ?? 0,
+    owner: roleCounts.OWNER ?? 0,
+    admin: roleCounts.ADMIN ?? 0,
+    jamaah: roleCounts.JAMAAH ?? 0,
+  };
+  const buildPageHref = (page: number) => {
+    const nextParams = new URLSearchParams();
+    if (q) nextParams.set("q", q);
+    if (page > 1) nextParams.set("page", String(page));
+    const nextQuery = nextParams.toString();
+    return nextQuery ? `/pengguna?${nextQuery}` : "/pengguna";
   };
 
   return (
     <div className="space-y-6 pt-4 md:pt-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-bold">Pengguna</h1>
-        <p className="text-sm text-muted-foreground">
-          Developer bisa mengatur semua role. Owner hanya bisa mengubah Admin dan Jamaah, sedangkan Admin bersifat view-only.
-        </p>
-      </div>
+      <section className="overflow-hidden rounded-[28px] border border-emerald-100 bg-[linear-gradient(135deg,#f7fff9_0%,#ffffff_52%,#eef8f1_100%)] p-6 shadow-sm">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <span className="inline-flex rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white">
+              Manajemen Akses
+            </span>
+            <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-950">Pengguna</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Developer bisa mengatur semua role. Owner hanya bisa mengubah Admin dan Jamaah, sedangkan Admin bersifat view-only.
+            </p>
+          </div>
 
-      <div className="flex flex-wrap gap-4 text-sm">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-500" /> Developer</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-blue-500" /> Owner</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" /> Admin</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-slate-400" /> Jamaah</span>
-      </div>
+          <div className="flex flex-wrap gap-2 text-xs font-medium">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-rose-700 shadow-sm"><span className="h-2 w-2 rounded-full bg-rose-500" /> Developer</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-blue-700 shadow-sm"><span className="h-2 w-2 rounded-full bg-blue-500" /> Owner</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-amber-700 shadow-sm"><span className="h-2 w-2 rounded-full bg-amber-500" /> Admin</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-slate-700 shadow-sm"><span className="h-2 w-2 rounded-full bg-slate-400" /> Jamaah</span>
+          </div>
+        </div>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Total Pengguna" value={stats.total.toString()} />
@@ -157,7 +198,7 @@ export default async function DashboardPenggunaPage({ searchParams }: { searchPa
           </p>
         </div>
 
-        <div className="rounded-xl border">
+        <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-card shadow-sm">
           <div className="border-b px-4 py-3 text-sm text-muted-foreground">
             {adminUsers.length} pengguna dengan akses dashboard
           </div>
@@ -182,11 +223,16 @@ export default async function DashboardPenggunaPage({ searchParams }: { searchPa
                   </tr>
                 ) : (
                   adminUsers.map((item) => (
-                    <tr key={item.id} className="border-b last:border-b-0">
+                    <tr key={item.id} className="border-b transition-colors hover:bg-emerald-50/40 last:border-b-0">
                       <td className="p-4">
-                        <div>
-                          <p className="font-medium text-foreground">{item.name}</p>
-                          {currentUser?.id === item.id ? <p className="text-xs text-muted-foreground">Akun Anda</p> : null}
+                        <div className="flex items-center gap-3">
+                          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-800">
+                            {getInitials(item.name)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">{item.name}</p>
+                            {currentUser?.id === item.id ? <p className="text-xs text-muted-foreground">Akun Anda</p> : null}
+                          </div>
                         </div>
                       </td>
                       <td className="p-4 text-muted-foreground">{item.email}</td>
@@ -228,9 +274,9 @@ export default async function DashboardPenggunaPage({ searchParams }: { searchPa
 
         <PublicContentSearch initialQuery={q} placeholder="Cari nama atau email jamaah..." />
 
-        <div className="rounded-xl border">
+        <div className="overflow-hidden rounded-[26px] border border-slate-200 bg-card shadow-sm">
         <div className="border-b px-4 py-3 text-sm text-muted-foreground">
-          {q ? `Menampilkan hasil pencarian jamaah untuk "${q}".` : "Menampilkan seluruh pengguna dengan role Jamaah."}
+          {q ? `Menampilkan ${filteredJamaahUsers.length} dari ${jamaahTotal} hasil pencarian jamaah untuk "${q}".` : `Menampilkan ${filteredJamaahUsers.length} dari ${jamaahTotal} pengguna Jamaah.`}
         </div>
 
         <div className="overflow-x-auto">
@@ -251,11 +297,16 @@ export default async function DashboardPenggunaPage({ searchParams }: { searchPa
                 </tr>
               ) : (
                 filteredJamaahUsers.map((item) => (
-                  <tr key={item.id} className="border-b last:border-b-0">
+                  <tr key={item.id} className="border-b transition-colors hover:bg-emerald-50/40 last:border-b-0">
                     <td className="p-4">
-                      <div>
-                        <p className="font-medium text-foreground">{item.name}</p>
-                        {currentUser?.id === item.id ? <p className="text-xs text-muted-foreground">Akun Anda</p> : null}
+                      <div className="flex items-center gap-3">
+                        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-800">
+                          {getInitials(item.name)}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-foreground">{item.name}</p>
+                          {currentUser?.id === item.id ? <p className="text-xs text-muted-foreground">Akun Anda</p> : null}
+                        </div>
                       </div>
                     </td>
                     <td className="p-4 text-muted-foreground">{item.email}</td>
@@ -284,6 +335,37 @@ export default async function DashboardPenggunaPage({ searchParams }: { searchPa
             </tbody>
           </table>
         </div>
+        {totalPages > 1 ? (
+          <div className="flex flex-col gap-3 border-t px-4 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-muted-foreground">
+              Halaman {currentPage} dari {totalPages}
+            </p>
+            <div className="flex gap-2">
+              <Link
+                href={buildPageHref(Math.max(1, currentPage - 1))}
+                aria-disabled={currentPage === 1}
+                className={
+                  currentPage === 1
+                    ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50"
+                    : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"
+                }
+              >
+                Sebelumnya
+              </Link>
+              <Link
+                href={buildPageHref(Math.min(totalPages, currentPage + 1))}
+                aria-disabled={currentPage === totalPages}
+                className={
+                  currentPage === totalPages
+                    ? "pointer-events-none rounded-xl border px-3 py-2 text-muted-foreground opacity-50"
+                    : "rounded-xl border px-3 py-2 transition hover:bg-emerald-50"
+                }
+              >
+                Berikutnya
+              </Link>
+            </div>
+          </div>
+        ) : null}
       </div>
       </div>
     </div>
@@ -292,9 +374,9 @@ export default async function DashboardPenggunaPage({ searchParams }: { searchPa
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border bg-card px-4 py-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-foreground">{value}</p>
+    <div className="rounded-[22px] border border-emerald-100 bg-card p-5 shadow-sm transition-colors hover:bg-emerald-50/40">
+      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">{label}</p>
+      <p className="mt-3 text-3xl font-bold tracking-tight text-emerald-800">{value}</p>
     </div>
   );
 }
