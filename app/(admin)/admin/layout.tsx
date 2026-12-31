@@ -66,6 +66,7 @@ export default async function DashboardLayout({
   return (
     <DashboardShell
       defaultOpen={defaultOpen}
+      publicUrl={publicOrigin}
       initialUser={{
         id: dbUser?.id ?? session.user.id,
         name: dbUser?.name ?? session.user.name,

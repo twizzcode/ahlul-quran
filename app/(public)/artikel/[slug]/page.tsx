@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, Clock, User } from "lucide-react";
 import { ArticleDetailSidebar } from "@/components/content/article-detail-sidebar";
+import { ArticleShareButton } from "@/components/content/article-share-button";
 import { ArticleViewCount } from "@/components/content/article-view-count";
 import dbQuery from "@/lib/data/db-query";
 import {
@@ -19,7 +20,7 @@ import {
   sanitizeArticleHtml,
   stripHtmlTags,
 } from "@/lib/content/article-content";
-import { createPageMetadata } from "@/lib/seo";
+import { absoluteUrl, createPageMetadata } from "@/lib/seo";
 import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 
 type ArtikelDetailPageProps = {
@@ -97,6 +98,7 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
   const isHtmlContent = isProbablyHtml(article.content);
   const safeHtml = sanitizeArticleHtml(article.content, resolveR2PublicUrl);
   const coverImage = resolveR2PublicUrl(article.coverImage);
+  const shareUrl = absoluteUrl(`/artikel/${article.slug}`);
   const [profile, relatedArticlesRaw, activeCampaigns] = await Promise.all([
     getMasjidProfileData(),
     dbQuery.article.findMany({
@@ -172,7 +174,7 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
               {article.title}
             </h1>
 
-            <div className="mt-5 flex items-center gap-2">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium">
                 Artikel
               </span>
@@ -180,6 +182,12 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
                 <Clock className="h-3 w-3" />
                 {readingTime}
               </span>
+              <ArticleShareButton
+                title={article.title}
+                url={shareUrl}
+                contentType="Artikel"
+                className="ml-auto"
+              />
             </div>
 
             {coverImage && (

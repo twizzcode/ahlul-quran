@@ -9,6 +9,7 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 export function DashboardShell({
   defaultOpen,
   initialUser,
+  publicUrl,
   children,
 }: {
   defaultOpen: boolean;
@@ -19,6 +20,7 @@ export function DashboardShell({
     image?: string | null;
     role: string;
   };
+  publicUrl: string;
   children: ReactNode;
 }) {
   return (
@@ -27,7 +29,7 @@ export function DashboardShell({
         defaultOpen={defaultOpen}
         className="admin-theme bg-[#f6f8f6]"
       >
-        <AppSidebar />
+        <AppSidebar publicUrl={publicUrl} />
         <SidebarInset className="bg-[#f6f8f6]">
           <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-emerald-950/10 bg-white/90 px-4 backdrop-blur md:hidden">
             <Image

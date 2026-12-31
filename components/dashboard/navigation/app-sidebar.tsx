@@ -47,7 +47,11 @@ const iconMap = {
   Pengguna: Users,
 } as const
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
+  publicUrl?: string
+}
+
+export function AppSidebar({ publicUrl = "/", ...props }: AppSidebarProps) {
   const pathname = usePathname()
   const aliasPath = getAdminAliasPath(pathname) ?? pathname
   const isProfileOpen = aliasPath === ADMIN_ROUTE_PATHS.profile || aliasPath.startsWith(`${ADMIN_ROUTE_PATHS.profile}/`)
@@ -193,7 +197,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 asChild
                 className="rounded-xl border border-white/12 px-3 py-2.5 text-emerald-50 hover:bg-white/6 hover:text-white"
               >
-                <a href="/" target="_blank" rel="noopener noreferrer">
+                <a href={publicUrl} target="_blank" rel="noopener noreferrer">
                   <ExternalLink />
                   <span>Lihat Website</span>
                 </a>
