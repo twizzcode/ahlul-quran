@@ -38,5 +38,7 @@ export function sanitizeArticleHtml(
       ""
     )
     .replace(/\son\w+=(["']).*?\1/gi, "")
-    .replace(/\s(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, ' $1="#"');
+    .replace(/\s(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, ' $1="#"')
+    // Buang class utilitas dari editor agar typography halaman publik konsisten.
+    .replace(/\sclass\s*=\s*(["'])[^"']*\1/gi, "");
 }

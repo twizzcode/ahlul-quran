@@ -6,15 +6,15 @@ export const editorTheme: EditorThemeClasses = {
   ltr: "text-left",
   rtl: "text-right",
   heading: {
-    h1: "scroll-m-20 text-4xl font-extrabold tracking-tight lg:text-5xl",
-    h2: "scroll-m-20 border-b pb-2 text-3xl font-semibold tracking-tight first:mt-0",
-    h3: "scroll-m-20 text-2xl font-semibold tracking-tight",
-    h4: "scroll-m-20 text-xl font-semibold tracking-tight",
-    h5: "scroll-m-20 text-lg font-semibold tracking-tight",
-    h6: "scroll-m-20 text-base font-semibold tracking-tight",
+    h1: "scroll-m-20 mt-6 mb-2 text-3xl font-bold tracking-tight first:mt-0",
+    h2: "scroll-m-20 mt-5 mb-2 text-2xl font-bold tracking-tight first:mt-0",
+    h3: "scroll-m-20 mt-4 mb-2 text-xl font-semibold tracking-tight first:mt-0",
+    h4: "scroll-m-20 mt-3 mb-1.5 text-lg font-semibold tracking-tight first:mt-0",
+    h5: "scroll-m-20 mt-3 mb-1.5 text-base font-semibold tracking-tight first:mt-0",
+    h6: "scroll-m-20 mt-2 mb-1 text-sm font-semibold tracking-tight first:mt-0",
   },
-  paragraph: "leading-7 [&:not(:first-child)]:mt-6",
-  quote: "mt-6 border-l-2 pl-6 italic",
+  paragraph: "leading-7 [&:not(:first-child)]:mt-2",
+  quote: "my-3 border-l-2 pl-4 italic",
   link: "text-blue-600 hover:underline hover:cursor-pointer",
   list: {
     checklist: "relative",
@@ -26,7 +26,7 @@ export const editorTheme: EditorThemeClasses = {
     nested: {
       listitem: "list-none before:hidden after:hidden",
     },
-    ol: "m-0 p-0 list-decimal [&>li]:mt-2",
+    ol: "my-2 p-0 list-decimal [&>li]:mt-1",
     olDepth: [
       "list-outside !list-decimal",
       "list-outside !list-[upper-roman]",
@@ -34,7 +34,7 @@ export const editorTheme: EditorThemeClasses = {
       "list-outside !list-[upper-alpha]",
       "list-outside !list-[lower-alpha]",
     ],
-    ul: "m-0 p-0 list-outside [&>li]:mt-2",
+    ul: "my-2 p-0 list-outside [&>li]:mt-1",
     ulDepth: [
       "list-outside !list-disc",
       "list-outside !list-disc",
