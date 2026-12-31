@@ -217,7 +217,7 @@ export default async function ArtikelDetailPage({ params }: ArtikelDetailPagePro
             <hr className="mt-8 border-border" />
           </header>
 
-          <div className="prose prose-slate max-w-none [&_img]:aspect-[4/3] [&_img]:w-full [&_img]:rounded-lg [&_img]:object-cover dark:prose-invert">
+          <div className="article-content max-w-none">
             {isHtmlContent ? (
               <div dangerouslySetInnerHTML={{ __html: safeHtml }} />
             ) : (

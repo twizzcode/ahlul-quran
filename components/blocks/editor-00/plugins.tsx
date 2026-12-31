@@ -683,10 +683,10 @@ export function Plugins({
               <ContentEditable
                 placeholder={placeholder}
                 className={cn(
-                  "ContentEditable__root relative block w-full overflow-auto px-6 py-4 text-sm leading-7 focus:outline-none",
+                  "ContentEditable__root article-content relative block w-full overflow-auto px-6 py-4 focus:outline-none",
                   minHeightClassName
                 )}
-                placeholderClassName="pointer-events-none absolute left-0 top-0 select-none overflow-hidden px-6 py-[18px] text-sm text-muted-foreground"
+                placeholderClassName="pointer-events-none absolute left-0 top-0 select-none overflow-hidden px-6 py-[18px] text-base text-muted-foreground"
               />
             </div>
           }

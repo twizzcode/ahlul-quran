@@ -137,6 +137,169 @@
   }
 }
 
+/* Tipografi konten artikel/berita — dipakai di editor admin & halaman publik */
+.article-content {
+  color: #334155;
+  font-size: 1rem;
+  line-height: 1.75;
+  word-break: break-word;
+}
+
+.article-content > :first-child {
+  margin-top: 0;
+}
+
+.article-content > :last-child {
+  margin-bottom: 0;
+}
+
+.article-content p {
+  margin: 0 0 0.7rem;
+}
+
+.article-content p:last-child {
+  margin-bottom: 0;
+}
+
+.article-content h1,
+.article-content h2,
+.article-content h3,
+.article-content h4,
+.article-content h5,
+.article-content h6 {
+  color: #022c22;
+  letter-spacing: -0.015em;
+}
+
+.article-content h1 {
+  margin: 2rem 0 0.85rem;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.article-content h2 {
+  margin: 1.85rem 0 0.75rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.02em;
+}
+
+.article-content h3 {
+  margin: 1.5rem 0 0.55rem;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.article-content h4 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.article-content h5,
+.article-content h6 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.article-content strong,
+.article-content b {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.article-content em,
+.article-content i {
+  font-style: italic;
+}
+
+.article-content u {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.article-content s,
+.article-content del {
+  text-decoration: line-through;
+}
+
+.article-content a {
+  color: #047857;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.article-content a:hover {
+  color: #065f46;
+}
+
+.article-content blockquote {
+  margin: 1rem 0;
+  border-left: 3px solid #10b981;
+  padding: 0.125rem 0 0.125rem 1rem;
+  color: #475569;
+  font-style: italic;
+}
+
+.article-content blockquote p {
+  margin-bottom: 0.35rem;
+}
+
+.article-content blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.article-content ul {
+  margin: 0.75rem 0;
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+
+.article-content ol {
+  margin: 0.75rem 0;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+
+.article-content li {
+  margin: 0.3rem 0;
+  padding-left: 0.15rem;
+}
+
+.article-content li p {
+  margin: 0;
+}
+
+.article-content li > ul,
+.article-content li > ol {
+  margin: 0.3rem 0;
+}
+
+.article-content img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  margin: 1.25rem auto;
+  border-radius: 0.75rem;
+}
+
+.article-content hr {
+  margin: 1.75rem 0;
+  border: 0;
+  border-top: 1px solid #e2e8f0;
+}
+
 .admin-theme {
   --background: oklch(0.975 0.01 145);
   --foreground: oklch(0.27 0.03 160);

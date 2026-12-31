@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { ArticleEditorForm } from "@/components/content/article-editor-form";
+import { sanitizeArticleHtml } from "@/lib/content/article-content";
+import { resolveR2PublicUrl } from "@/lib/storage/public-url";
 import { db } from "@/src";
 
 export const dynamic = "force-dynamic";
@@ -30,11 +32,17 @@ export default async function DashboardArtikelEditPage({ params }: { params: Pro
     notFound();
   }
 
+  const resolvedArticle = {
+    ...article,
+    coverImage: resolveR2PublicUrl(article.coverImage) || null,
+    content: sanitizeArticleHtml(article.content, resolveR2PublicUrl),
+  };
+
   return (
     <ArticleEditorForm
       mode="edit"
       campaigns={campaigns}
-      initialArticle={article}
+      initialArticle={resolvedArticle}
       initialType={article.type}
     />
   );
